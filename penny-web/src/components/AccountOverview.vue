@@ -61,7 +61,7 @@ async function createAccount() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: name.value.trim(),
-        currencyCode: currencyCode.value,
+        currencyCode: Number(currencyCode.value),
         initialBalance: initialBalance.value.replace(",", "."),
       }),
     });
