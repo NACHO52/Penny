@@ -17,6 +17,7 @@ const loading = ref(true);
 const saving = ref(false);
 const loadError = ref("");
 const saveError = ref("");
+const createDialog = ref<HTMLDialogElement>();
 const name = ref("");
 const currencyCode = ref<CurrencyCode>(1);
 const initialBalance = ref("");
@@ -50,8 +51,16 @@ async function loadAccounts() {
   }
 }
 
+function openCreate() {
+  name.value = "";
+  currencyCode.value = 1;
+  initialBalance.value = "";
+  saveError.value = "";
+  createDialog.value?.showModal();
+}
+
 async function createAccount() {
-  if (saving.value || accounts.value?.length !== 0 || loadError.value) return;
+  if (saving.value || !createDialog.value?.open) return;
 
   saving.value = true;
   saveError.value = "";
@@ -71,15 +80,17 @@ async function createAccount() {
     } else if (response.status === 400) {
       saveError.value = text.rejected;
     } else if (response.status === 409) {
-      loadError.value = text.duplicateName;
+      saveError.value = text.duplicateName;
     } else if (response.status === 201) {
-      accounts.value = [await response.json()];
+      const account: Account = await response.json();
+      accounts.value = [...(accounts.value ?? []), account];
+      createDialog.value?.close();
       emit("success", text.created);
     } else {
-      loadError.value = text.createError;
+      saveError.value = text.createError;
     }
   } catch {
-    loadError.value = text.createError;
+    saveError.value = text.createError;
   } finally {
     saving.value = false;
   }
@@ -142,19 +153,30 @@ async function renameAccount() {
     :class="accounts?.length && !loadError && !loading ? 'account-overview' : 'account-panel'"
     aria-labelledby="account-title"
   >
-    <h2 id="account-title">{{ accounts?.length === 0 && !loadError && !loading ? text.createTitle : text.title }}</h2>
-    <p role="status">{{ loading ? text.loading : saving ? text.creating : "" }}</p>
+    <div class="account-overview-heading">
+      <h2 id="account-title">{{ accounts?.length === 0 && !loadError && !loading ? text.createTitle : text.title }}</h2>
+      <button v-if="accounts && !loadError" class="auth-submit" type="button" @click="openCreate">
+        {{ text.openCreate }}
+      </button>
+    </div>
+    <p role="status">{{ loading ? text.loading : "" }}</p>
 
     <div v-if="loadError">
       <p class="auth-error" role="alert">{{ loadError }}</p>
       <button class="auth-submit" type="button" @click="loadAccounts">{{ text.retry }}</button>
     </div>
 
-    <template v-else-if="!loading && accounts">
-      <form v-if="accounts.length === 0" class="auth-form" action="/account" method="post" @submit.prevent="createAccount">
+    <dialog
+      ref="createDialog"
+      class="app-dialog"
+      aria-labelledby="create-account-title"
+      @cancel="saving && $event.preventDefault()"
+    >
+      <h1 id="create-account-title">{{ text.openCreate }}</h1>
+      <form class="auth-form" @submit.prevent="createAccount">
         <div class="auth-field">
           <label for="account-name">{{ text.name }}</label>
-          <input id="account-name" v-model="name" name="name" pattern=".*\S.*" required :readonly="saving" />
+          <input id="account-name" v-model="name" name="name" pattern=".*\S.*" required autofocus :readonly="saving" />
         </div>
 
         <fieldset class="account-currencies" :disabled="saving">
@@ -181,9 +203,14 @@ async function renameAccount() {
         </div>
 
         <p v-if="saveError" class="auth-error" role="alert">{{ saveError }}</p>
-        <button class="auth-submit" type="submit" :disabled="saving">{{ text.create }}</button>
+        <div class="app-dialog-actions">
+          <button type="button" :disabled="saving" @click="createDialog?.close()">{{ text.cancel }}</button>
+          <button class="auth-submit" type="submit" :disabled="saving">{{ saving ? text.creating : text.create }}</button>
+        </div>
       </form>
+    </dialog>
 
+    <template v-if="!loadError && !loading && accounts">
       <div v-for="account in accounts" :key="account.id" class="account-summary">
         <dl>
           <dt>{{ text.currentBalance }}</dt>

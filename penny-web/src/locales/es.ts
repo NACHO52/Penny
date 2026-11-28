@@ -58,6 +58,7 @@ export const es = {
     currentBalance: "Saldo actual",
     balanceHint: "Usá hasta dos decimales, con coma o punto. Podés ingresar 0 o un importe negativo.",
     create: "Crear cuenta financiera",
+    openCreate: "Crear cuenta",
     creating: "Creando cuenta…",
     loading: "Consultando tu cuenta…",
     loadError: "No pudimos consultar tu cuenta.",

@@ -479,8 +479,20 @@ button:disabled {
   margin-inline-end: var(--space-md);
 }
 
+.account-overview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.account-overview .account-overview-heading {
+  margin-block-end: var(--space-md);
+}
+
 .account-overview h2 {
-  margin: 0 0 var(--space-md);
+  margin: 0;
   font-size: 1rem;
 }
 
