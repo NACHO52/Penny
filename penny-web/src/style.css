@@ -926,6 +926,25 @@ button:disabled {
   font: inherit;
 }
 
+.movement-history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  margin-block-end: var(--space-md);
+}
+
+.movement-history-heading h2,
+.movement-history-heading p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.movement-history-heading strong {
+  margin-inline-start: var(--space-sm);
+}
+
 .movement-table {
   overflow: auto;
   max-block-size: 65vh;
@@ -940,15 +959,10 @@ button:disabled {
   border-spacing: 0;
 }
 
-.movement-table caption,
 .movement-table th,
 .movement-table td {
   padding: 0.75rem var(--space-md);
   text-align: start;
-}
-
-.movement-table caption {
-  font-weight: 800;
 }
 
 .movement-table thead {

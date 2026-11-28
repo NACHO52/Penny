@@ -13,7 +13,6 @@ const emit = defineEmits<{ saved: [accountId: number, editing: boolean]; "open-c
 const text = es.movement;
 const validation = useFieldValidation({
   "movement-amount": text.invalidAmount,
-  "movement-description": text.invalidDescription,
 });
 const dialog = ref<HTMLDialogElement>();
 const amountInput = ref<HTMLInputElement>();
@@ -341,11 +340,8 @@ function changeCategory() {
         </p>
       </div>
       <div class="auth-field">
-        <label for="movement-description">{{ text.description }} <span aria-hidden="true">*</span></label>
-        <input id="movement-description" v-model="description" name="description" pattern=".*\S.*" required :readonly="saving || uncertain" v-bind="validation.attributes('movement-description')" />
-        <p v-if="validation.errors['movement-description']" id="movement-description-error" class="field-error" role="alert">
-          {{ validation.errors["movement-description"] }}
-        </p>
+        <label for="movement-description">{{ text.description }}</label>
+        <input id="movement-description" v-model="description" name="description" :readonly="saving || uncertain" />
       </div>
       <div class="auth-field">
         <label for="movement-amount">{{ text.amount }} <span aria-hidden="true">*</span></label>

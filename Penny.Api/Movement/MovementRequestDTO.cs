@@ -10,5 +10,5 @@ public sealed record MovementRequestDTO
     public int? CategoryId { get; init; }
     public int? SubcategoryId { get; init; }
     public required decimal Amount { get; init; }
-    public required string Description { get; init; }
+    public string? Description { get; init; }
 }

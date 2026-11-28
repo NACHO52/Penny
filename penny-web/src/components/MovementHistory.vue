@@ -23,6 +23,10 @@ const loading = ref(true);
 const error = ref(false);
 const retry = ref(0);
 const dateFormat = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC" });
+const amountFormat = new Intl.NumberFormat("es-AR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 function subcategoryName(movement: Movement) {
   if (movement.subcategoryId === null) return movement.type === 2 ? text.otherSubcategory : "—";
@@ -95,15 +99,22 @@ watch([account, retry], async ([selectedAccount], _, onCleanup) => {
       </button>
     </div>
 
+    <div class="movement-history-heading">
+      <h2 id="movement-history-title">{{ text.history }}</h2>
+      <p>
+        {{ es.account.currentBalance }}
+        <strong>{{ formatCurrency(account.currentBalance, account.currencyCode) }}</strong>
+      </p>
+    </div>
+
     <p v-if="loading" role="status">{{ text.loading }}</p>
     <template v-else-if="error">
       <p class="auth-error" role="alert">{{ text.loadError }}</p>
       <button class="auth-submit" type="button" @click="retry++">{{ text.retry }}</button>
     </template>
     <p v-else-if="movements.length === 0" role="status">{{ text.empty }}</p>
-    <div v-else class="movement-table" tabindex="0" role="region" aria-labelledby="movement-caption">
-      <table>
-        <caption id="movement-caption">{{ text.history }}</caption>
+    <div v-else class="movement-table" tabindex="0" role="region" aria-labelledby="movement-history-title">
+      <table aria-labelledby="movement-history-title">
         <thead>
           <tr>
             <th scope="col">{{ text.category }}</th>
@@ -121,7 +132,7 @@ watch([account, retry], async ([selectedAccount], _, onCleanup) => {
             <td><time :datetime="movement.movementDate">{{ dateFormat.format(new Date(movement.movementDate)) }}</time></td>
             <th scope="row">{{ movement.description }}</th>
             <td class="movement-amount" :class="movement.type === 1 ? 'movement-income' : 'movement-expense'">
-              {{ movement.type === 1 ? "+" : "−" }} {{ formatCurrency(movement.amount, account.currencyCode) }}
+              {{ movement.type === 1 ? "+" : "−" }} $ {{ amountFormat.format(movement.amount) }}
             </td>
             <td>
               <button

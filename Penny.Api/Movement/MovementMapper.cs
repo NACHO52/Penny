@@ -16,7 +16,7 @@ internal static class MovementMapper
             CategoryId = request.Type == MovementType.Expense ? request.CategoryId : null,
             SubcategoryId = request.Type == MovementType.Expense ? request.SubcategoryId : null,
             Amount = request.Amount,
-            Description = request.Description.Trim()
+            Description = request.Description?.Trim() ?? string.Empty
         };
     }
     public static MovementResponseDTO ToResponse(MovementEntity movement)

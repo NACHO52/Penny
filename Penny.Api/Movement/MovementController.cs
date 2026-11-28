@@ -87,14 +87,13 @@ public sealed class MovementController : ControllerBase
         MovementRequestDTO request, string userId, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(request.Type) ||
-            string.IsNullOrWhiteSpace(request.Description) ||
             request.Amount <= 0 ||
             request.Amount > MaxAmount ||
             decimal.Round(request.Amount, 2) != request.Amount)
         {
             return BadRequest(new
             {
-                error = "Enter a valid type, a description and a positive amount with up to two decimal places."
+                error = "Enter a valid type and a positive amount with up to two decimal places."
             });
         }
 
