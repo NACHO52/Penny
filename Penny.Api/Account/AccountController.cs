@@ -12,7 +12,7 @@ namespace Penny.Api.Account;
 [Route("account")]
 public sealed class AccountController : ControllerBase
 {
-    private const string NameCollation = "Latin1_General_100_CI_AS";
+    internal const string NameCollation = "Latin1_General_100_CI_AS";
 
     private readonly PennyDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
@@ -90,6 +90,11 @@ public sealed class AccountController : ControllerBase
         }
 
         var account = AccountMapper.ToEntity(request, userId);
+        if (!await _db.Accounts.AnyAsync(existing => existing.UserId == userId, cancellationToken))
+        {
+            await StarterCategories.AddMissingAsync(_db, userId, cancellationToken);
+        }
+
         _db.Accounts.Add(account);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
