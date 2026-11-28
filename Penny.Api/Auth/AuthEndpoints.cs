@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Penny.Infrastructure.Data;
 
 namespace Penny.Api.Auth;
 
@@ -36,7 +37,9 @@ public static class AuthEndpoints
 
     private static async Task<IResult> RegisterAsync(
         RegisterRequest request,
-        UserManager<IdentityUser> userManager)
+        UserManager<IdentityUser> userManager,
+        PennyDbContext db,
+        CancellationToken cancellationToken)
     {
         var userName = request.UserName?.Trim();
         var email = request.Email?.Trim();
@@ -54,6 +57,7 @@ public static class AuthEndpoints
             Email = email
         };
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         IdentityResult result;
         try
         {
@@ -71,6 +75,10 @@ public static class AuthEndpoints
                 codes = result.Errors.Select(error => error.Code)
             });
         }
+
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"EXEC [dbo].[InitializeUserCategories] @UserId = {user.Id}", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Results.StatusCode(StatusCodes.Status201Created);
     }
