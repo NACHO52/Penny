@@ -5,8 +5,9 @@ using Penny.Api.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("PennyDatabase")
-    ?? throw new InvalidOperationException("The PennyDatabase connection string is missing.");
+var connectionName = builder.Environment.IsDevelopment() ? "PennyDevelopmentDatabase" : "PennyDatabase";
+var connectionString = builder.Configuration.GetConnectionString(connectionName)
+    ?? throw new InvalidOperationException($"The {connectionName} connection string is missing.");
 
 builder.Services.AddPennyPersistence(connectionString);
 

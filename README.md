@@ -18,19 +18,19 @@ The next steps are to add registration and sign-out to the frontend, restore the
 
 ### Start the API
 
-Open `Penny.sln` in Visual Studio. In PowerShell, run the following commands from the repository root to store the connection string in .NET User Secrets and trust the local HTTPS development certificate. Replace the server and database names with the values for your SQL Server instance. The example uses Windows authentication.
+Open `Penny.sln` in Visual Studio. In the Development environment, the API uses `Penny_Development` on the local SQL Server default instance with Windows authentication. The deployed API uses the separate `PennyDatabase` configuration key.
+
+If you use a different development SQL Server instance, override the development connection string with .NET User Secrets. In PowerShell, run the following commands from the repository root to set an override if needed and to trust the local HTTPS development certificate.
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:PennyDatabase" "Server=localhost;Database=Penny;Trusted_Connection=True;Encrypt=True;" --project Penny.Api
+dotnet user-secrets set "ConnectionStrings:PennyDevelopmentDatabase" "Server=localhost;Database=Penny_Development;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;" --project Penny.Api
 dotnet dev-certs https --trust
 ```
-
-If your local SQL Server uses a self-signed certificate, you can add `TrustServerCertificate=True;` to the development connection string.
 
 Set `Penny.Api` as the startup project in Visual Studio. Open **Tools → NuGet Package Manager → Package Manager Console** and apply the migrations. `Penny.Infrastructure` contains the EF Core context and migrations. `Penny.Api` provides the startup configuration.
 
 ```powershell
-Update-Database -Context PennyDbContext -Project Penny.Infrastructure -StartupProject Penny.Api
+Update-Database -Context PennyDbContext -Project Penny.Infrastructure -StartupProject Penny.Api -Args '--environment Development'
 ```
 
 Start the API with the **https** launch profile and open Swagger UI at `https://localhost:7242/swagger`.
@@ -49,7 +49,7 @@ If PowerShell blocks the npm script shim on Windows, use `npm.cmd` in place of `
 
 Open the URL printed by Vite, usually `http://localhost:5173`. The development proxy sends requests under `/auth` to `https://localhost:7242`, so the browser makes those requests to the same origin as the frontend. If you change the API's HTTPS port, update the proxy target in [vite.config.ts](penny-web/vite.config.ts).
 
-To try the flow, select **Registrarse** on the sign-in screen and enter a username, email, and password. After registration, the form returns to sign-in with the username filled in. You can sign in with the username or email. Existing users can continue to sign in by email and choose a username in their profile.
+To try the flow, select **Registrarse** on the sign-in screen and enter a username, email, and password. After registration, select **Aceptar** in the confirmation dialog to return to sign-in with the username filled in. You can sign in with the username or email. Existing users can continue to sign in by email and choose a username in their profile.
 
 ## Authentication API
 

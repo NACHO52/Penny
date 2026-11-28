@@ -15,7 +15,7 @@ const identifier = ref("");
 const userName = ref("");
 const registrationEmail = ref("");
 const registering = ref(false);
-const registrationComplete = ref(false);
+const registrationDialog = ref<HTMLDialogElement>();
 const password = ref("");
 const showPassword = ref(false);
 const submitting = ref(false);
@@ -223,11 +223,18 @@ onUnmounted(() => window.removeEventListener("popstate", syncPage));
 
 function switchAuthMode() {
   registering.value = !registering.value;
-  registrationComplete.value = false;
   error.value = "";
   password.value = "";
   showPassword.value = false;
   void nextTick(() => document.getElementById("auth-identifier")?.focus());
+}
+
+function acceptRegistration() {
+  registrationDialog.value?.close();
+  identifier.value = userName.value;
+  userName.value = "";
+  registrationEmail.value = "";
+  switchAuthMode();
 }
 
 async function submitAuth() {
@@ -235,7 +242,6 @@ async function submitAuth() {
 
   submitting.value = true;
   error.value = "";
-  registrationComplete.value = false;
 
   try {
     const credentials = registering.value
@@ -249,11 +255,9 @@ async function submitAuth() {
 
     if (registering.value) {
       if (response.ok) {
-        identifier.value = userName.value;
-        userName.value = "";
-        registrationEmail.value = "";
-        switchAuthMode();
-        registrationComplete.value = true;
+        password.value = "";
+        showPassword.value = false;
+        registrationDialog.value?.showModal();
         return;
       }
       if (response.status === 400 || response.status === 409) {
@@ -516,8 +520,7 @@ async function signOut() {
       <template v-else>
         <div class="auth-heading">
           <h1 id="auth-title">{{ registering ? text.registrationTitle : text.title }}</h1>
-          <p v-if="registrationComplete" role="status">{{ text.registrationComplete }}</p>
-          <p v-else-if="!registering">{{ text.description }}</p>
+          <p v-if="!registering">{{ text.description }}</p>
         </div>
 
         <form class="auth-form" @submit.prevent="submitAuth">
@@ -603,6 +606,21 @@ async function signOut() {
             {{ registering ? text.title : text.register }}
           </button>
         </form>
+        <dialog
+          ref="registrationDialog"
+          class="app-dialog"
+          aria-labelledby="registration-success-title"
+          aria-describedby="registration-success-description"
+          @cancel.prevent
+        >
+          <h1 id="registration-success-title">{{ text.registrationSuccessTitle }}</h1>
+          <p id="registration-success-description">{{ text.registrationComplete }}</p>
+          <div class="app-dialog-actions">
+            <button class="auth-submit" type="button" autofocus @click="acceptRegistration">
+              {{ text.acceptRegistration }}
+            </button>
+          </div>
+        </dialog>
       </template>
     </section>
   </main>

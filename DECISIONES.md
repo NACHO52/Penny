@@ -38,7 +38,7 @@ Penny será una web multiusuario para registrar ingresos y gastos, consultar cu�
 
 ## Seguridad
 
-- Las credenciales de la base, los tokens y las claves privadas se guardan fuera de Git. En desarrollo, Penny usa .NET User Secrets para `ConnectionStrings:PennyDatabase`. El README muestra una conexión a SQL Server local con autenticación de Windows y sin contraseña.
+- Las credenciales de la base, los tokens y las claves privadas se guardan fuera de Git. En desarrollo, Penny usa `ConnectionStrings:PennyDevelopmentDatabase` con una conexión local a `Penny_Development` y autenticación de Windows. Se puede personalizar con .NET User Secrets. El despliegue usa `ConnectionStrings:PennyDatabase`.
 - Git ignora `.env` y `.env.*` en todo el proyecto, con una excepción para `.env.example`. Si una credencial se sube por error, hay que revocarla o rotarla, porque borrar el archivo deja el valor en el historial.
 - El 27 de noviembre de 2026 se revisaron los archivos versionados y los 21 commits disponibles localmente. No se encontraron credenciales en esa revisión.
 - La revisión estática de la API verificó que las cuentas y categorías se filtran por el usuario autenticado, que los movimientos se validan por la cuenta y que las subcategorías se validan por su categoría. El procedimiento SQL del reporte mensual también verifica quién es dueño de la cuenta.
