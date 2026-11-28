@@ -11,7 +11,11 @@ import type { Account } from "./account";
 import { es } from "./locales/es";
 
 const text = es.login;
-const email = ref("");
+const identifier = ref("");
+const userName = ref("");
+const registrationEmail = ref("");
+const registering = ref(false);
+const registrationComplete = ref(false);
 const password = ref("");
 const showPassword = ref(false);
 const submitting = ref(false);
@@ -217,21 +221,51 @@ onMounted(async () => {
 
 onUnmounted(() => window.removeEventListener("popstate", syncPage));
 
-async function signIn() {
+function switchAuthMode() {
+  registering.value = !registering.value;
+  registrationComplete.value = false;
+  error.value = "";
+  password.value = "";
+  showPassword.value = false;
+  void nextTick(() => document.getElementById("auth-identifier")?.focus());
+}
+
+async function submitAuth() {
   if (submitting.value) return;
 
   submitting.value = true;
   error.value = "";
+  registrationComplete.value = false;
 
   try {
-    const response = await fetch("/auth/login", {
+    const credentials = registering.value
+      ? { userName: userName.value, email: registrationEmail.value, password: password.value }
+      : { identifier: identifier.value.trim(), password: password.value };
+    const response = await fetch(registering.value ? "/auth/register" : "/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: email.value.trim(),
-        password: password.value,
-      }),
+      body: JSON.stringify(credentials),
     });
+
+    if (registering.value) {
+      if (response.ok) {
+        identifier.value = userName.value;
+        userName.value = "";
+        registrationEmail.value = "";
+        switchAuthMode();
+        registrationComplete.value = true;
+        return;
+      }
+      if (response.status === 400 || response.status === 409) {
+        const { codes } = await response.json() as { codes?: string[] };
+        error.value = codes?.length
+          ? codes.map(code => Object.prototype.hasOwnProperty.call(es.profile.errors, code) ? es.profile.errors[code] : text.registrationUnavailable).join(" ")
+          : text.registrationUnavailable;
+        return;
+      }
+      error.value = text.registrationUnavailable;
+      return;
+    }
 
     if (response.status === 401) {
       error.value = text.invalidCredentials;
@@ -249,7 +283,7 @@ async function signIn() {
       error.value = text.sessionUnavailable;
     }
   } catch {
-    error.value = text.unavailable;
+    error.value = registering.value ? text.registrationUnavailable : text.unavailable;
   } finally {
     submitting.value = false;
   }
@@ -296,7 +330,7 @@ async function signOut() {
     clearSession();
     window.history.replaceState(null, "", pagePaths.home);
     syncPage();
-    email.value = "";
+    identifier.value = "";
   } catch {
     signOutError.value = es.home.signOutUnavailable;
   } finally {
@@ -481,30 +515,47 @@ async function signOut() {
 
       <template v-else>
         <div class="auth-heading">
-          <h1 id="auth-title">{{ text.title }}</h1>
-          <p>{{ text.description }}</p>
+          <h1 id="auth-title">{{ registering ? text.registrationTitle : text.title }}</h1>
+          <p v-if="registrationComplete" role="status">{{ text.registrationComplete }}</p>
+          <p v-else-if="!registering">{{ text.description }}</p>
         </div>
 
-        <form class="auth-form" @submit.prevent="signIn">
-          <div class="auth-field">
-            <label for="email">{{ text.emailLabel }}</label>
+        <form class="auth-form" @submit.prevent="submitAuth">
+          <div v-if="registering" key="register" class="auth-field">
+            <label for="auth-identifier">{{ es.profile.userName }}</label>
+            <p id="registration-username-hint" class="profile-field-hint">{{ text.userNameHint }}</p>
+            <input id="auth-identifier" v-model.trim="userName" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="256" pattern="[A-Za-z0-9._+\-]+" aria-describedby="registration-username-hint" required />
+          </div>
+          <div v-if="registering" class="auth-field">
+            <label for="registration-email">{{ text.registrationEmailLabel }}</label>
+            <input id="registration-email" v-model.trim="registrationEmail" name="email" type="email" autocomplete="email" maxlength="256" required />
+          </div>
+          <div v-else key="login" class="auth-field">
+            <label for="auth-identifier">{{ text.identifierLabel }}</label>
             <input
-              id="email"
-              v-model="email"
-              type="email"
+              id="auth-identifier"
+              v-model="identifier"
+              name="username"
+              type="text"
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               required
             />
           </div>
 
           <div class="auth-field">
             <label for="password">{{ text.passwordLabel }}</label>
+            <p v-if="registering" id="registration-password-hint" class="profile-field-hint">{{ text.passwordHint }}</p>
             <div class="password-field">
               <input
                 id="password"
                 v-model="password"
+                name="password"
                 :type="showPassword ? 'text' : 'password'"
-                autocomplete="current-password"
+                :autocomplete="registering ? 'new-password' : 'current-password'"
+                :minlength="registering ? 5 : undefined"
+                :aria-describedby="registering ? 'registration-password-hint' : undefined"
                 required
               />
               <button
@@ -546,7 +597,10 @@ async function signOut() {
           <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
 
           <button class="auth-submit" type="submit" :disabled="submitting">
-            {{ submitting ? text.submitting : text.submit }}
+            {{ registering ? (submitting ? text.registering : text.register) : (submitting ? text.submitting : text.submit) }}
+          </button>
+          <button type="button" :disabled="submitting" @click="switchAuthMode">
+            {{ registering ? text.title : text.register }}
           </button>
         </form>
       </template>

@@ -11,7 +11,15 @@ var connectionString = builder.Configuration.GetConnectionString("PennyDatabase"
 builder.Services.AddPennyPersistence(connectionString);
 
 builder.Services
-    .AddIdentity<IdentityUser, IdentityRole>(options => options.User.RequireUniqueEmail = true)
+    .AddIdentity<IdentityUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 5;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+    })
     .AddEntityFrameworkStores<PennyDbContext>();
 
 builder.Services.ConfigureApplicationCookie(options =>

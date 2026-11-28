@@ -80,7 +80,7 @@ async function saveProfile() {
       <div class="auth-field">
         <label for="profile-email">{{ text.email }}</label>
         <p id="profile-email-hint" class="profile-field-hint">{{ text.emailHint }}</p>
-        <input id="profile-email" v-model.trim="email" name="email" type="email" autocomplete="username" maxlength="256" aria-describedby="profile-email-hint" required />
+        <input id="profile-email" v-model.trim="email" name="email" type="email" autocomplete="email" maxlength="256" aria-describedby="profile-email-hint" required />
       </div>
       <div class="auth-field">
         <label for="profile-current-password">{{ text.currentPassword }}</label>
@@ -90,7 +90,7 @@ async function saveProfile() {
       <div class="auth-field">
         <label for="profile-new-password">{{ text.newPassword }}</label>
         <p id="profile-new-password-hint" class="profile-field-hint">{{ text.newPasswordHint }}</p>
-        <input id="profile-new-password" v-model="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="6" aria-describedby="profile-new-password-hint" />
+        <input id="profile-new-password" v-model="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="5" aria-describedby="profile-new-password-hint" />
       </div>
       <button class="auth-submit" type="submit">{{ saving ? text.saving : text.save }}</button>
     </fieldset>

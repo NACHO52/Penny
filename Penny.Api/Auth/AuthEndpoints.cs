@@ -38,22 +38,19 @@ public static class AuthEndpoints
         RegisterRequest request,
         UserManager<IdentityUser> userManager)
     {
+        var userName = request.UserName?.Trim();
         var email = request.Email?.Trim();
 
-        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 ||
-            !new EmailAddressAttribute().IsValid(email))
-        {
-            return Results.BadRequest(new { error = "Enter a valid email address." });
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-        {
-            return Results.BadRequest(new { error = "Enter a password." });
-        }
+        if (!IsValidUserName(userName))
+            return ProfileError("InvalidUserName");
+        if (string.IsNullOrEmpty(email) || email.Length > 256 || !new EmailAddressAttribute().IsValid(email))
+            return ProfileError("InvalidEmail");
+        if (request.Password is null || request.Password.Length < 5)
+            return ProfileError("PasswordTooShort");
 
         var user = new IdentityUser
         {
-            UserName = email,
+            UserName = userName,
             Email = email
         };
 
@@ -64,36 +61,37 @@ public static class AuthEndpoints
         }
         catch (DbUpdateException exception) when (IsDuplicateIdentity(exception))
         {
-            return Results.BadRequest(new { error = "The email or username is already in use." });
+            return Results.Conflict(new { codes = new[] { "DuplicateProfile" } });
         }
 
         if (!result.Succeeded)
         {
             return Results.BadRequest(new
             {
-                errors = result.Errors.Select(error => error.Description)
+                codes = result.Errors.Select(error => error.Code)
             });
         }
 
         return Results.StatusCode(StatusCodes.Status201Created);
     }
 
-    public sealed record RegisterRequest(string? Email, string? Password);
+    public sealed record RegisterRequest(string? Email, string? Password, string? UserName);
 
     private static async Task<IResult> LoginAsync(
         LoginRequest request,
         SignInManager<IdentityUser> signInManager,
         UserManager<IdentityUser> userManager)
     {
-        var email = request.Email?.Trim();
+        var identifier = (request.Identifier ?? request.Email)?.Trim();
 
-        if (string.IsNullOrWhiteSpace(email) ||
-            string.IsNullOrWhiteSpace(request.Password))
+        if (string.IsNullOrEmpty(identifier) || string.IsNullOrEmpty(request.Password))
         {
-            return Results.BadRequest(new { error = "Enter an email and password." });
+            return Results.BadRequest(new { error = "Enter a username or email and a password." });
         }
 
-        var user = await userManager.FindByEmailAsync(email);
+        var user = identifier.Contains('@')
+            ? await userManager.FindByEmailAsync(identifier)
+            : await userManager.FindByNameAsync(identifier);
         if (user is null) return Results.Unauthorized();
 
         var result = await signInManager.PasswordSignInAsync(
@@ -139,7 +137,7 @@ public static class AuthEndpoints
 
         var userName = request.UserName?.Trim();
         var email = request.Email?.Trim();
-        if (string.IsNullOrEmpty(userName) || userName.Length > 256)
+        if (!IsValidUserName(userName) && !string.Equals(userName, user.UserName, StringComparison.Ordinal))
             return ProfileError("InvalidUserName");
         if (string.IsNullOrEmpty(email) || email.Length > 256 || !new EmailAddressAttribute().IsValid(email))
             return ProfileError("InvalidEmail");
@@ -182,6 +180,9 @@ public static class AuthEndpoints
     private static IResult ProfileError(string code) =>
         Results.BadRequest(new { codes = new[] { code } });
 
+    private static bool IsValidUserName(string? userName) =>
+        userName is { Length: > 0 and <= 256 } && !userName.Contains('@');
+
     private static bool IsDuplicateIdentity(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: 2601 or 2627 };
 
@@ -190,5 +191,5 @@ public static class AuthEndpoints
 
     public sealed record ProfileRequest(string? UserName, string? Email, string? CurrentPassword, string? NewPassword);
 
-    public sealed record LoginRequest(string? Email, string? Password);
+    public sealed record LoginRequest(string? Email, string? Password, string? Identifier);
 }

@@ -49,14 +49,14 @@ If PowerShell blocks the npm script shim on Windows, use `npm.cmd` in place of `
 
 Open the URL printed by Vite, usually `http://localhost:5173`. The development proxy sends requests under `/auth` to `https://localhost:7242`, so the browser makes those requests to the same origin as the frontend. If you change the API's HTTPS port, update the proxy target in [vite.config.ts](penny-web/vite.config.ts).
 
-To try the flow, create a user with `POST /auth/register` in Swagger UI, then enter the same credentials on the frontend. A successful sign-in displays the email address for that session.
+To try the flow, select **Registrarse** on the sign-in screen and enter a username, email, and password. After registration, the form returns to sign-in with the username filled in. You can sign in with the username or email. Existing users can continue to sign in by email and choose a username in their profile.
 
 ## Authentication API
 
 | Method and path | Result |
 | --- | --- |
-| `POST /auth/register` | Creates an account from an email address and password. Returns `201 Created`. |
-| `POST /auth/login` | Sets the session cookie for valid credentials. Returns `204 No Content`. |
+| `POST /auth/register` | Creates an account from a unique `userName`, an `email`, and a `password` of at least 5 characters. Returns `201 Created`. |
+| `POST /auth/login` | Accepts a username or email in `identifier` and a `password`. Sets the session cookie and returns `204 No Content` for valid credentials. |
 | `GET /auth/me` | Returns the signed-in user's ID and email with `200 OK`, or `401 Unauthorized` when there is no active session. |
 | `POST /auth/logout` | Requires an active session, clears the session cookie, and returns `204 No Content`. |
 
