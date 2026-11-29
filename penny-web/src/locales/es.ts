@@ -190,7 +190,7 @@ export const es = {
     created: "Movimiento registrado.",
   },
   report: {
-    title: "Reporte Mensual de Gastos",
+    title: "Reporte anual de gastos",
     year: "Año",
     account: "Cuenta",
     accountRequired: "Creá una cuenta en Inicio para consultar el reporte.",
