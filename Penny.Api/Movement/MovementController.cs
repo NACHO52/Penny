@@ -129,8 +129,16 @@ public sealed class MovementController : ControllerBase
 
     [HttpGet]
     public async Task<IActionResult> GetMovements(
-    [FromQuery] int accountId,
-    CancellationToken cancellationToken)
+        [FromQuery] int accountId,
+        CancellationToken cancellationToken,
+        [FromQuery] int? page = null,
+        [FromQuery] int pageSize = 25,
+        [FromQuery] string sort = "date",
+        [FromQuery] string direction = "desc",
+        [FromQuery] int? categoryId = null,
+        [FromQuery] int? subcategoryId = null,
+        [FromQuery] DateOnly? dateFrom = null,
+        [FromQuery] DateOnly? dateTo = null)
     {
         var userId = _userManager.GetUserId(User);
         if (userId is null)
@@ -152,9 +160,106 @@ public sealed class MovementController : ControllerBase
             return NotFound(new { error = "Account not found." });
         }
 
-        var movements = await _db.Movements
-            .Where(movement => movement.AccountId == accountId)
-            .OrderByDescending(movement => movement.MovementDate)
+        var movements = _db.Movements.AsNoTracking().Where(movement => movement.AccountId == accountId);
+
+        if (categoryId is <= 0 || subcategoryId is < 0 ||
+            (subcategoryId.HasValue && !categoryId.HasValue) || dateFrom > dateTo)
+        {
+            return BadRequest(new { error = "Enter valid movement filters." });
+        }
+
+        if (categoryId is int categoryFilter)
+        {
+            movements = movements.Where(movement => movement.CategoryId == categoryFilter);
+        }
+
+        if (subcategoryId is 0)
+        {
+            movements = movements.Where(movement =>
+                movement.Type == MovementType.Expense && movement.SubcategoryId == null);
+        }
+        else if (subcategoryId is int subcategoryFilter)
+        {
+            movements = movements.Where(movement => movement.SubcategoryId == subcategoryFilter);
+        }
+
+        if (dateFrom is DateOnly start)
+        {
+            var startDate = start.ToDateTime(TimeOnly.MinValue);
+            movements = movements.Where(movement => movement.MovementDate >= startDate);
+        }
+
+        if (dateTo is DateOnly end && end < DateOnly.MaxValue)
+        {
+            var endExclusive = end.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            movements = movements.Where(movement => movement.MovementDate < endExclusive);
+        }
+
+        if (page is not null)
+        {
+            if (page < 1 || pageSize is < 1 or > 100 ||
+                sort is not ("category" or "subcategory" or "date" or "description" or "amount") ||
+                direction is not ("asc" or "desc"))
+            {
+                return BadRequest(new { error = "Enter valid pagination and sorting parameters." });
+            }
+
+            var totalCount = await movements.CountAsync(cancellationToken);
+            var lastPage = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+            var currentPage = Math.Min(page.Value, lastPage);
+            var descending = direction == "desc";
+            var rows =
+                from movement in movements
+                join category in _db.Categories.Where(category => category.UserId == userId)
+                    on movement.CategoryId equals (int?)category.Id into categories
+                from category in categories.DefaultIfEmpty()
+                join subcategory in _db.Subcategories on movement.SubcategoryId equals (int?)subcategory.Id into subcategories
+                from subcategory in subcategories.DefaultIfEmpty()
+                select new
+                {
+                    Movement = movement,
+                    CategoryName = category == null ? null : category.Name,
+                    SubcategoryName = category == null || subcategory == null
+                        ? (movement.Type == MovementType.Expense && movement.SubcategoryId == null ? "Otra" : null)
+                        : subcategory.Name
+                };
+
+            var ordered = sort switch
+            {
+                "category" => OrderBy(rows, row => row.CategoryName, descending),
+                "subcategory" => OrderBy(rows, row => row.SubcategoryName, descending),
+                "description" => OrderBy(rows, row => row.Movement.Description, descending),
+                "amount" => OrderBy(rows, row => row.Movement.Type == MovementType.Income
+                    ? row.Movement.Amount : -row.Movement.Amount, descending),
+                _ => OrderBy(rows, row => row.Movement.MovementDate, descending)
+            };
+
+            var stableOrder = descending
+                ? ordered.ThenByDescending(row => row.Movement.Id)
+                : ordered.ThenBy(row => row.Movement.Id);
+            var items = await stableOrder
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
+                .Select(row => new
+                {
+                    Movement = new MovementResponseDTO(
+                        row.Movement.Id,
+                        row.Movement.AccountId,
+                        row.Movement.Type,
+                        DateOnly.FromDateTime(row.Movement.MovementDate),
+                        row.Movement.CategoryId,
+                        row.Movement.SubcategoryId,
+                        row.Movement.Amount,
+                        row.Movement.Description),
+                    row.CategoryName,
+                    row.SubcategoryName
+                })
+                .ToListAsync(cancellationToken);
+
+            return Ok(new { items, page = currentPage, pageSize, totalCount });
+        }
+
+        var history = await movements.OrderByDescending(movement => movement.MovementDate)
             .ThenByDescending(movement => movement.Id)
             .Select(movement => new MovementResponseDTO(
                 movement.Id,
@@ -167,6 +272,10 @@ public sealed class MovementController : ControllerBase
                 movement.Description))
             .ToListAsync(cancellationToken);
 
-        return Ok(movements);
+        return Ok(history);
     }
+
+    private static IOrderedQueryable<TRow> OrderBy<TRow, TKey>(
+        IQueryable<TRow> rows, System.Linq.Expressions.Expression<Func<TRow, TKey>> key, bool descending) =>
+        descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
 }

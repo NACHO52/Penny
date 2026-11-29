@@ -644,6 +644,9 @@ button:disabled {
 .category-edit,
 .movement-edit,
 .category-delete {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2.75rem;
   padding-inline: var(--space-sm);
   background: transparent;
 }
@@ -909,14 +912,17 @@ button:disabled {
   margin-block-end: var(--space-md);
 }
 
-.movement-account {
+.movement-account,
+.movement-filter-field {
   display: grid;
   gap: var(--space-sm);
   width: fit-content;
   max-width: 100%;
 }
 
-.movement-account select {
+.movement-account select,
+.movement-filter-field select,
+.movement-filter-field input {
   max-width: 100%;
   min-height: 2.75rem;
   padding-inline: 0.75rem;
@@ -924,6 +930,34 @@ button:disabled {
   border-radius: var(--radius-control);
   background: var(--color-surface);
   font: inherit;
+}
+
+.movement-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-md);
+  margin-block-end: var(--space-md);
+}
+
+.movement-filter-field {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.movement-filter-field select,
+.movement-filter-field input {
+  min-inline-size: 0;
+}
+
+.movement-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.movement-filter-error {
+  flex-basis: 100%;
 }
 
 .movement-history-heading {
@@ -945,8 +979,9 @@ button:disabled {
   margin-inline-start: var(--space-sm);
 }
 
-.movement-table {
+.data-grid-scroll {
   overflow: auto;
+  max-inline-size: 100%;
   max-block-size: 65vh;
   border: 1px solid var(--color-border);
   border-radius: 1rem;
@@ -954,41 +989,69 @@ button:disabled {
   box-shadow: var(--shadow-panel);
 }
 
-.movement-table table {
+.data-grid-scroll table {
   width: 100%;
   border-spacing: 0;
 }
 
-.movement-table th,
-.movement-table td {
+.data-grid-scroll th,
+.data-grid-scroll td {
   padding: 0.75rem var(--space-md);
   text-align: start;
 }
 
-.movement-table thead {
+.data-grid-scroll thead {
   position: sticky;
   inset-block-start: 0;
+  z-index: 1;
   background: var(--color-canvas);
 }
 
-.movement-table tbody th,
-.movement-table td {
+.data-grid-scroll tbody th,
+.data-grid-scroll td {
   border-block-start: 1px solid var(--color-border);
 }
 
-.movement-table tbody th {
+.data-grid-scroll tbody th {
   min-inline-size: 9rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.movement-table td {
+.data-grid-scroll td:not(.data-grid-status) {
   white-space: nowrap;
 }
 
-.movement-table .movement-amount {
+.data-grid-scroll .movement-amount {
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+.data-grid-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.data-grid-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-block-start: var(--space-md);
+}
+
+.data-grid-pages button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .movement-income {

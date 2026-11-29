@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { es } from "../locales/es";
 import { useFieldValidation } from "../fieldValidation";
+import ActionIcon from "./ActionIcon.vue";
 
 type Subcategory = { id: number; name: string };
 type Category = { id: number; name: string; subcategories: Subcategory[] };
@@ -299,10 +300,10 @@ async function toggleForm(form: "category" | "subcategory") {
             </button>
               <div class="category-item-actions">
                 <button class="category-edit" type="button" :aria-label="text.editNamed(category.name)" :disabled="saving || deleting" @click="openRename(category)">
-                  {{ text.edit }}
+                  <ActionIcon action="edit" />
                 </button>
                 <button class="category-delete" type="button" :aria-label="text.deleteNamed(category.name)" :disabled="saving || deleting" @click="confirmDeletion(category)">
-                  {{ text.delete }}
+                  <ActionIcon action="delete" />
                 </button>
               </div>
             </div>
@@ -312,10 +313,10 @@ async function toggleForm(form: "category" | "subcategory") {
                   <span>{{ subcategory.name }}</span>
                   <div class="category-item-actions">
                     <button class="category-edit" type="button" :aria-label="text.editNamed(subcategory.name)" :disabled="saving || deleting" @click="openRename(category, subcategory)">
-                      {{ text.edit }}
+                      <ActionIcon action="edit" />
                     </button>
                     <button class="category-delete" type="button" :aria-label="text.deleteNamed(subcategory.name)" :disabled="saving || deleting" @click="confirmDeletion(category, subcategory)">
-                      {{ text.delete }}
+                      <ActionIcon action="delete" />
                     </button>
                   </div>
                 </li>

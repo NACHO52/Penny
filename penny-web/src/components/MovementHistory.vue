@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { formatCurrency, type Account } from "../account";
+import ActionIcon from "./ActionIcon.vue";
+import DataGrid, { type GridColumn, type SortDirection } from "./DataGrid.vue";
 import { es } from "../locales/es";
 import type { Movement } from "../movement";
 
+type Column = "category" | "subcategory" | "date" | "description" | "amount" | "actions";
+type MovementRow = Movement & { categoryName: string | null; subcategoryName: string | null };
+type MovementPage = {
+  items: { movement: Movement; categoryName: string | null; subcategoryName: string | null }[];
+  page: number;
+  totalCount: number;
+};
 type Category = { id: number; name: string; subcategories: { id: number; name: string }[] };
 
 const props = defineProps<{ accounts: Account[]; accountId?: number }>();
@@ -14,11 +23,39 @@ const emit = defineEmits<{
   "account-selected": [accountId: number];
 }>();
 const text = es.movement;
+const filterText = text.filters;
+const emptyFilters = { categoryId: "", subcategoryId: "", dateFrom: "", dateTo: "" };
+const draftFilters = ref({ ...emptyFilters });
+const appliedFilters = ref({ ...emptyFilters });
+const categories = ref<Category[]>([]);
+const categoryLoadError = ref(false);
+const categoryRetry = ref(0);
+const subcategories = computed(() => categories.value.find(
+  category => String(category.id) === draftFilters.value.categoryId,
+)?.subcategories ?? []);
+const hasFilters = computed(() => Object.values(appliedFilters.value).some(Boolean));
+const invalidDateRange = computed(() => {
+  const { dateFrom, dateTo } = draftFilters.value;
+  return !!dateFrom && !!dateTo && dateFrom > dateTo;
+});
 const account = computed(() =>
   props.accounts.find((item) => item.id === props.accountId) ?? props.accounts[0],
 );
-const movements = ref<Movement[]>([]);
-const categories = ref(new Map<number, Category>());
+const columns: GridColumn<Column>[] = [
+  { key: "category", label: text.category, sortable: true },
+  { key: "subcategory", label: text.subcategory, sortable: true },
+  { key: "date", label: text.date, sortable: true },
+  { key: "description", label: text.description, sortable: true, rowHeader: true },
+  { key: "amount", label: text.amount, sortable: true, className: "movement-amount" },
+  { key: "actions", label: "" },
+];
+const movements = ref<MovementRow[]>([]);
+const pageSize = 25;
+const requestedPage = ref(1);
+const page = ref(1);
+const totalCount = ref(0);
+const sort = ref<Column>("date");
+const direction = ref<SortDirection>("desc");
 const loading = ref(true);
 const error = ref(false);
 const retry = ref(0);
@@ -28,15 +65,53 @@ const amountFormat = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 2,
 });
 
-function subcategoryName(movement: Movement) {
-  if (movement.subcategoryId === null) return movement.type === 2 ? text.otherSubcategory : "—";
-  if (movement.categoryId === null) return "—";
-
-  return categories.value.get(movement.categoryId)?.subcategories
-    .find((item) => item.id === movement.subcategoryId)?.name ?? "—";
+function changeSort(column: Column, nextDirection: SortDirection) {
+  sort.value = column;
+  direction.value = nextDirection;
+  requestedPage.value = 1;
 }
 
-watch([account, retry], async ([selectedAccount], _, onCleanup) => {
+function applyFilters() {
+  if (invalidDateRange.value) return;
+
+  requestedPage.value = 1;
+  appliedFilters.value = { ...draftFilters.value };
+}
+
+function clearFilters() {
+  draftFilters.value = { ...emptyFilters };
+  applyFilters();
+}
+
+watch(categoryRetry, async (_, __, onCleanup) => {
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  categoryLoadError.value = false;
+
+  try {
+    const response = await fetch("/category", { cache: "no-store", signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (response.status === 401) {
+      emit("session-expired");
+      return;
+    }
+    if (!response.ok) throw new Error();
+
+    const categoryList: Category[] = await response.json();
+    if (!controller.signal.aborted) categories.value = categoryList;
+  } catch {
+    if (!controller.signal.aborted) categoryLoadError.value = true;
+  }
+}, { immediate: true });
+
+const accountId = computed(() => account.value?.id);
+watch(accountId, () => {
+  requestedPage.value = 1;
+  page.value = 1;
+  totalCount.value = 0;
+}, { flush: "sync" });
+
+watch([accountId, requestedPage, sort, direction, appliedFilters, retry], async ([selectedAccount, nextPage, column, order, filters], _, onCleanup) => {
   if (!selectedAccount) return;
 
   const controller = new AbortController();
@@ -46,25 +121,31 @@ watch([account, retry], async ([selectedAccount], _, onCleanup) => {
   movements.value = [];
 
   try {
-    const options: RequestInit = {
+    const query = new URLSearchParams({
+      accountId: String(selectedAccount),
+      page: String(nextPage),
+      pageSize: String(pageSize),
+      sort: column,
+      direction: order,
+    });
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) query.set(key, value);
+    }
+    const response = await fetch(`/movement?${query}`, {
       cache: "no-store",
       signal: controller.signal,
-    };
-    const [response, categoryResponse] = await Promise.all([
-      fetch(`/movement?accountId=${selectedAccount.id}`, options),
-      fetch("/category", options),
-    ]);
+    });
     if (controller.signal.aborted) return;
-    if (response.status === 401 || categoryResponse.status === 401) {
+    if (response.status === 401) {
       emit("session-expired");
-    } else if (response.ok && categoryResponse.ok) {
-      const [result, categoryList]: [Movement[], Category[]] = await Promise.all([
-        response.json(),
-        categoryResponse.json(),
-      ]);
+    } else if (response.ok) {
+      const result: MovementPage = await response.json();
       if (controller.signal.aborted) return;
-      movements.value = result;
-      categories.value = new Map(categoryList.map((category) => [category.id, category]));
+      movements.value = result.items.map(({ movement, categoryName, subcategoryName }) => ({
+        ...movement, categoryName, subcategoryName,
+      }));
+      page.value = result.page;
+      totalCount.value = result.totalCount;
     } else {
       error.value = true;
     }
@@ -107,44 +188,81 @@ watch([account, retry], async ([selectedAccount], _, onCleanup) => {
       </p>
     </div>
 
-    <p v-if="loading" role="status">{{ text.loading }}</p>
-    <template v-else-if="error">
-      <p class="auth-error" role="alert">{{ text.loadError }}</p>
-      <button class="auth-submit" type="button" @click="retry++">{{ text.retry }}</button>
-    </template>
-    <p v-else-if="movements.length === 0" role="status">{{ text.empty }}</p>
-    <div v-else class="movement-table" tabindex="0" role="region" aria-labelledby="movement-history-title">
-      <table aria-labelledby="movement-history-title">
-        <thead>
-          <tr>
-            <th scope="col">{{ text.category }}</th>
-            <th scope="col">{{ text.subcategory }}</th>
-            <th scope="col">{{ text.date }}</th>
-            <th scope="col">{{ text.description }}</th>
-            <th scope="col" class="movement-amount">{{ text.amount }}</th>
-            <th scope="col">{{ text.actions }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="movement in movements" :key="movement.id">
-            <td>{{ movement.categoryId === null ? "—" : categories.get(movement.categoryId)?.name ?? "—" }}</td>
-            <td>{{ subcategoryName(movement) }}</td>
-            <td><time :datetime="movement.movementDate">{{ dateFormat.format(new Date(movement.movementDate)) }}</time></td>
-            <th scope="row">{{ movement.description }}</th>
-            <td class="movement-amount" :class="movement.type === 1 ? 'movement-income' : 'movement-expense'">
-              {{ movement.type === 1 ? "+" : "−" }} $ {{ amountFormat.format(movement.amount) }}
-            </td>
-            <td>
-              <button
-                class="movement-edit"
-                type="button"
-                :aria-label="text.editMovement(movement.description)"
-                @click="emit('edit-movement', account.id, movement)"
-              >{{ text.edit }}</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <form class="movement-filters" :aria-label="filterText.title" @submit.prevent="applyFilters">
+      <div class="movement-filter-field">
+        <label for="movement-filter-category">{{ text.category }}</label>
+        <select id="movement-filter-category" v-model="draftFilters.categoryId" @change="draftFilters.subcategoryId = ''">
+          <option value="">{{ filterText.allCategories }}</option>
+          <option v-for="category in categories" :key="category.id" :value="String(category.id)">{{ category.name }}</option>
+        </select>
+      </div>
+      <div class="movement-filter-field">
+        <label for="movement-filter-subcategory">{{ text.subcategory }}</label>
+        <select id="movement-filter-subcategory" v-model="draftFilters.subcategoryId" :disabled="!draftFilters.categoryId">
+          <option value="">{{ filterText.allSubcategories }}</option>
+          <option value="0">{{ text.otherSubcategory }}</option>
+          <option v-for="subcategory in subcategories" :key="subcategory.id" :value="String(subcategory.id)">{{ subcategory.name }}</option>
+        </select>
+      </div>
+      <div class="movement-filter-field">
+        <label for="movement-filter-from">{{ filterText.dateFrom }}</label>
+        <input id="movement-filter-from" v-model="draftFilters.dateFrom" type="date" :max="draftFilters.dateTo || '9999-12-31'" />
+      </div>
+      <div class="movement-filter-field">
+        <label for="movement-filter-to">{{ filterText.dateTo }}</label>
+        <input id="movement-filter-to" v-model="draftFilters.dateTo" type="date" :min="draftFilters.dateFrom || undefined" max="9999-12-31" />
+      </div>
+      <div class="movement-filter-actions">
+        <button class="auth-submit" type="submit">{{ filterText.apply }}</button>
+        <button type="button" @click="clearFilters">{{ filterText.clear }}</button>
+      </div>
+      <div v-if="categoryLoadError" class="movement-filter-error">
+        <p class="auth-error" role="alert">{{ filterText.categoriesUnavailable }}</p>
+        <button type="button" @click="categoryRetry++">{{ text.retry }}</button>
+      </div>
+    </form>
+
+    <DataGrid
+      labelled-by="movement-history-title"
+      :columns="columns"
+      :rows="movements"
+      :total-count="totalCount"
+      :page="page"
+      :page-size="pageSize"
+      :sort="sort"
+      :direction="direction"
+      :loading="loading"
+      @sort-change="changeSort"
+      @page-change="requestedPage = $event"
+    >
+      <template #cell="{ row, column }">
+        <template v-if="column === 'category'">{{ row.categoryName ?? "—" }}</template>
+        <template v-else-if="column === 'subcategory'">{{ row.subcategoryName ?? "—" }}</template>
+        <time v-else-if="column === 'date'" :datetime="row.movementDate">
+          {{ dateFormat.format(new Date(row.movementDate)) }}
+        </time>
+        <template v-else-if="column === 'description'">{{ row.description }}</template>
+        <span v-else-if="column === 'amount'" :class="row.type === 1 ? 'movement-income' : 'movement-expense'">
+          {{ row.type === 1 ? "+" : "−" }} $ {{ amountFormat.format(row.amount) }}
+        </span>
+        <button
+          v-else
+          class="movement-edit"
+          type="button"
+          :aria-label="text.editMovement(row.description)"
+          @click="emit('edit-movement', account.id, row)"
+        >
+          <ActionIcon action="edit" />
+        </button>
+      </template>
+      <template #status>
+        <p v-if="loading" role="status">{{ text.loading }}</p>
+        <template v-else-if="error">
+          <p class="auth-error" role="alert">{{ text.loadError }}</p>
+          <button class="auth-submit" type="button" @click="retry++">{{ text.retry }}</button>
+        </template>
+        <p v-else role="status">{{ hasFilters ? filterText.noResults : text.empty }}</p>
+      </template>
+    </DataGrid>
   </div>
 </template>

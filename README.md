@@ -60,6 +60,12 @@ To try the flow, select **Registrarse** on the sign-in screen and enter a userna
 | `GET /auth/me` | Returns the signed-in user's ID and email with `200 OK`, or `401 Unauthorized` when there is no active session. |
 | `POST /auth/logout` | Requires an active session, clears the session cookie, and returns `204 No Content`. |
 
+## Movement history API
+
+The movement history requests one page at a time from `GET /movement` with `accountId`, `page` (starting at 1), `pageSize` (1–100), `sort` (`category`, `subcategory`, `date`, `description`, or `amount`), and `direction` (`asc` or `desc`). The paginated response includes `items`, `page`, `pageSize`, and `totalCount`. Requests without `page` keep the original array response.
+
+Optional filters include `categoryId`, `subcategoryId`, `dateFrom`, and `dateTo`. A subcategory filter requires `categoryId`. Use `subcategoryId=0` for expenses without a subcategory in the selected category. Dates use `YYYY-MM-DD`, and each provided boundary is inclusive.
+
 ## Code and interface languages
 
 Use English for identifiers, source filenames, API routes, and code comments. The login screen currently uses Spanish, with user-facing strings in a [locale file](penny-web/src/locales/es.ts) to make it easier to add more languages.
