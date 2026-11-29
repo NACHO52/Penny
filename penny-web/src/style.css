@@ -960,6 +960,40 @@ button:disabled {
   flex-basis: 100%;
 }
 
+.monthly-movement-report {
+  min-inline-size: 0;
+}
+
+.monthly-movement-filters .movement-filter-field:first-child {
+  flex-grow: 2;
+}
+
+.monthly-movement-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-md);
+  margin-block: 0 var(--space-lg);
+}
+
+.monthly-movement-totals > div {
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+
+.monthly-movement-totals dt {
+  color: var(--color-text-secondary);
+}
+
+.monthly-movement-totals dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .movement-history-heading {
   display: flex;
   flex-wrap: wrap;

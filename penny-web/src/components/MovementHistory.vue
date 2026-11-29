@@ -4,7 +4,7 @@ import { formatCurrency, type Account } from "../account";
 import ActionIcon from "./ActionIcon.vue";
 import DataGrid, { type GridColumn, type SortDirection } from "./DataGrid.vue";
 import { es } from "../locales/es";
-import type { Movement } from "../movement";
+import { formatMovementDate, type Movement } from "../movement";
 
 type Column = "category" | "subcategory" | "date" | "description" | "amount" | "actions";
 type MovementRow = Movement & { categoryName: string | null; subcategoryName: string | null };
@@ -59,7 +59,6 @@ const direction = ref<SortDirection>("desc");
 const loading = ref(true);
 const error = ref(false);
 const retry = ref(0);
-const dateFormat = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC" });
 const amountFormat = new Intl.NumberFormat("es-AR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -239,7 +238,7 @@ watch([accountId, requestedPage, sort, direction, appliedFilters, retry], async 
         <template v-if="column === 'category'">{{ row.categoryName ?? "—" }}</template>
         <template v-else-if="column === 'subcategory'">{{ row.subcategoryName ?? "—" }}</template>
         <time v-else-if="column === 'date'" :datetime="row.movementDate">
-          {{ dateFormat.format(new Date(row.movementDate)) }}
+          {{ formatMovementDate(row.movementDate) }}
         </time>
         <template v-else-if="column === 'description'">{{ row.description }}</template>
         <span v-else-if="column === 'amount'" :class="row.type === 1 ? 'movement-income' : 'movement-expense'">

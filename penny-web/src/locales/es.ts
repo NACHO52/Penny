@@ -189,6 +189,16 @@ export const es = {
     saving: "Registrando movimiento…",
     created: "Movimiento registrado.",
   },
+  monthlyMovements: {
+    title: "Reporte mensual de movimientos",
+    month: "Mes",
+    apply: "Consultar",
+    incomeTotal: "Ingreso total",
+    maximumExpense: "Gasto máximo",
+    minimumExpense: "Gasto mínimo",
+    noExpenses: "Sin gastos",
+    empty: "No hay movimientos para este mes.",
+  },
   report: {
     title: "Reporte anual de gastos",
     year: "Año",

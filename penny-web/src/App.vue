@@ -3,6 +3,7 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import AccountOverview from "./components/AccountOverview.vue";
 import CategoryManager from "./components/CategoryManager.vue";
 import MonthlyExpenseReport from "./components/MonthlyExpenseReport.vue";
+import MonthlyMovementReport from "./components/MonthlyMovementReport.vue";
 import MovementHistory from "./components/MovementHistory.vue";
 import NewMovementDialog from "./components/NewMovementDialog.vue";
 import ProfileForm, { type Profile, type ProfileUpdate } from "./components/ProfileForm.vue";
@@ -38,20 +39,26 @@ const pagePaths = {
   movements: "/movements",
   categories: "/categories",
   monthlyExpenses: "/reports/monthly-expenses",
+  monthlyMovements: "/reports/monthly-movements",
   profile: "/profile",
 } as const;
 type Page = keyof typeof pagePaths;
 const pages = Object.keys(pagePaths) as Page[];
 const activePage = ref(readPage());
-const reportsOpen = ref(activePage.value === "monthlyExpenses");
+const reportsOpen = ref(isReportPage(activePage.value));
 const pageHeading = ref<HTMLHeadingElement>();
 const pageTitles = {
   home: es.home.title,
   movements: es.home.movements,
   categories: es.home.categories,
   monthlyExpenses: es.report.title,
+  monthlyMovements: es.monthlyMovements.title,
   profile: es.home.profile,
 };
+
+function isReportPage(page: Page) {
+  return page === "monthlyExpenses" || page === "monthlyMovements";
+}
 
 function clearSession() {
   currentUser.value = null;
@@ -206,7 +213,7 @@ watch([accounts, activePage, reportAccountId, reportYear], ([availableAccounts, 
 });
 
 watch(activePage, (page) => {
-  if (page === "monthlyExpenses") reportsOpen.value = true;
+  if (isReportPage(page)) reportsOpen.value = true;
 });
 
 watch([currentUser, activePage], ([user, page]) => {
@@ -300,7 +307,7 @@ async function loadCurrentUser() {
     if (!response.ok) return false;
 
     syncPage();
-    if (activePage.value === "monthlyExpenses") reportsOpen.value = true;
+    if (isReportPage(activePage.value)) reportsOpen.value = true;
     currentUser.value = await response.json();
     return true;
   } catch {
@@ -392,6 +399,11 @@ async function signOut() {
               :aria-current="activePage === 'monthlyExpenses' ? 'page' : undefined"
               @click="navigate($event, 'monthlyExpenses')"
             >{{ es.report.title }}</a>
+            <a
+              :href="pagePaths.monthlyMovements"
+              :aria-current="activePage === 'monthlyMovements' ? 'page' : undefined"
+              @click="navigate($event, 'monthlyMovements')"
+            >{{ es.monthlyMovements.title }}</a>
           </div>
         </div>
       </nav>
@@ -428,7 +440,7 @@ async function signOut() {
       <main
         id="home-content"
         class="home-content"
-        :class="{ 'home-content--report': activePage === 'monthlyExpenses' }"
+        :class="{ 'home-content--report': isReportPage(activePage) }"
         tabindex="-1"
       >
         <AccountOverview
@@ -440,7 +452,7 @@ async function signOut() {
           @success="showSuccess"
           @session-expired="clearSession"
         >
-          <template v-if="activePage === 'movements' || activePage === 'monthlyExpenses'" #default="{ accounts, loading, loadError, retry }">
+          <template v-if="activePage === 'movements' || isReportPage(activePage)" #default="{ accounts, loading, loadError, retry }">
             <p v-if="loading" role="status">{{ es.account.loading }}</p>
             <template v-else-if="loadError">
               <p class="auth-error" role="alert">{{ loadError }}</p>
@@ -456,11 +468,17 @@ async function signOut() {
               @session-expired="clearSession"
             />
             <MonthlyExpenseReport
-              v-else-if="accounts?.length && reportAccountId !== undefined"
+              v-else-if="activePage === 'monthlyExpenses' && accounts?.length && reportAccountId !== undefined"
               :accounts="accounts"
               :account-id="reportAccountId"
               :year="reportYear"
               @filters-selected="selectReportFilters"
+              @session-expired="clearSession"
+            />
+            <MonthlyMovementReport
+              v-else-if="activePage === 'monthlyMovements' && accounts?.length"
+              :accounts="accounts"
+              :initial-account-id="movementAccountId"
               @session-expired="clearSession"
             />
             <template v-else>

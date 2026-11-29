@@ -18,9 +18,9 @@ const props = defineProps<{
   labelledBy: string;
   columns: readonly GridColumn<TKey>[];
   rows: readonly TRow[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
+  totalCount?: number;
+  page?: number;
+  pageSize?: number;
   sort: TKey;
   direction: SortDirection;
   loading: boolean;
@@ -37,7 +37,10 @@ defineSlots<{
 }>();
 
 const text = es.grid;
-const pageCount = computed(() => Math.max(1, Math.ceil(props.totalCount / props.pageSize)));
+const currentPage = computed(() => props.page ?? 1);
+const pageCount = computed(() => props.totalCount === undefined || !props.pageSize
+  ? 1
+  : Math.max(1, Math.ceil(props.totalCount / props.pageSize)));
 
 function changePage(page: number) {
   if (!props.loading && page >= 1 && page <= pageCount.value) {
@@ -91,9 +94,9 @@ function changePage(page: number) {
       </table>
     </div>
     <nav v-if="pageCount > 1" class="data-grid-pages" :aria-label="text.pagination">
-      <button type="button" :aria-disabled="loading || page <= 1" @click="changePage(page - 1)">{{ text.previous }}</button>
-      <span role="status">{{ text.pageOf(page, pageCount) }}</span>
-      <button type="button" :aria-disabled="loading || page >= pageCount" @click="changePage(page + 1)">{{ text.next }}</button>
+      <button type="button" :aria-disabled="loading || currentPage <= 1" @click="changePage(currentPage - 1)">{{ text.previous }}</button>
+      <span role="status">{{ text.pageOf(currentPage, pageCount) }}</span>
+      <button type="button" :aria-disabled="loading || currentPage >= pageCount" @click="changePage(currentPage + 1)">{{ text.next }}</button>
     </nav>
   </div>
 </template>
