@@ -90,6 +90,7 @@ export const es = {
   category: {
     newCategory: "Nueva categoría",
     newSubcategory: "Nueva subcategoría",
+    subcategoryParent: (name: string) => "Se agregará a " + name + ".",
     categoryName: "Nombre de la categoría",
     subcategoryName: "Nombre de la subcategoría",
     list: "Mis categorías",

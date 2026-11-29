@@ -14,20 +14,17 @@ const emit = defineEmits<{
 }>();
 const text = es.category;
 const categories = ref<Category[]>([]);
-const categoryName = ref("");
-const subcategoryName = ref("");
+const createName = ref("");
 const parentId = ref<number>();
-const categoryFormOpen = ref(false);
-const subcategoryFormOpen = ref(false);
-const categoryInput = ref<HTMLInputElement>();
-const subcategoryInput = ref<HTMLInputElement | null>(null);
+const createDialog = ref<HTMLDialogElement>();
+const createParent = ref<Category>();
+const createError = ref("");
 const selectedCategory = computed(() => categories.value.find((category) => category.id === parentId.value));
 const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const createValidation = useFieldValidation({
-  "category-name": es.validation.name,
-  "subcategory-name": es.validation.name,
+  "create-category-name": es.validation.name,
 });
 const deleteError = ref("");
 const deleting = ref(false);
@@ -66,14 +63,14 @@ async function loadCategories() {
   }
 }
 
-async function createCategory(parent?: Category) {
-  const input = parent ? subcategoryName : categoryName;
-  const field = parent ? "subcategory-name" : "category-name";
-  const name = input.value.trim();
+async function createCategory() {
+  const parent = createParent.value;
+  const name = createName.value.trim();
   if (!name || loading.value || saving.value || deleting.value || error.value) return;
 
   saving.value = true;
-  delete createValidation.errors[field];
+  createValidation.reset();
+  createError.value = "";
   removalStatus.value = "";
   try {
     const path = parent ? "/category/" + parent.id + "/subcategory" : "/category";
@@ -87,7 +84,7 @@ async function createCategory(parent?: Category) {
       return;
     }
     if (response.status === 409) {
-      createValidation.errors[field] = parent ? text.duplicateSubcategory : text.duplicateCategory;
+      createValidation.errors["create-category-name"] = parent ? text.duplicateSubcategory : text.duplicateCategory;
       return;
     }
     if (response.status !== 201) throw new Error();
@@ -96,34 +93,40 @@ async function createCategory(parent?: Category) {
       const subcategory: Subcategory = await response.json();
       parent.subcategories.push(subcategory);
       parent.subcategories.sort((first, second) => byName.compare(first.name, second.name));
-      emit("success", text.subcategoryCreated);
     } else {
       const category: Category = await response.json();
       categories.value.push(category);
       categories.value.sort((first, second) => byName.compare(first.name, second.name));
       parentId.value = category.id;
-      subcategoryFormOpen.value = false;
-      subcategoryName.value = "";
-      delete createValidation.errors["subcategory-name"];
-      emit("success", text.categoryCreated);
     }
-    input.value = "";
   } catch {
-    error.value = text.saveError;
+    createError.value = text.saveError;
+    return;
   } finally {
     saving.value = false;
   }
+  await nextTick();
+  createDialog.value?.close();
+  emit("success", parent ? text.subcategoryCreated : text.categoryCreated);
 }
 
-function createSubcategory() {
-  if (selectedCategory.value) return createCategory(selectedCategory.value);
+async function openCreate(parent?: Category) {
+  if (saving.value || deleting.value || createDialog.value?.open) return;
+  resetCreate();
+  createParent.value = parent;
+  await nextTick();
+  createDialog.value?.showModal();
+}
+
+function resetCreate() {
+  createParent.value = undefined;
+  createName.value = "";
+  createError.value = "";
+  createValidation.reset();
 }
 
 function selectCategory(id: number) {
   parentId.value = parentId.value === id ? undefined : id;
-  subcategoryFormOpen.value = false;
-  subcategoryName.value = "";
-  delete createValidation.errors["subcategory-name"];
 }
 
 function itemPath({ category, subcategory }: CategoryTarget) {
@@ -251,15 +254,6 @@ function resetDeletion() {
   deleteError.value = "";
 }
 
-async function toggleForm(form: "category" | "subcategory") {
-  delete createValidation.errors[form === "category" ? "category-name" : "subcategory-name"];
-  const open = form === "category" ? categoryFormOpen : subcategoryFormOpen;
-  open.value = !open.value;
-  if (open.value) {
-    await nextTick();
-    (form === "category" ? categoryInput : subcategoryInput).value?.focus();
-  }
-}
 </script>
 
 <template>
@@ -273,7 +267,7 @@ async function toggleForm(form: "category" | "subcategory") {
     <template v-else-if="!loading">
       <div class="category-toolbar">
         <p>{{ text.description }}</p>
-        <button class="auth-submit" type="button" :aria-expanded="categoryFormOpen" aria-controls="category-form" :disabled="saving || deleting" @click="toggleForm('category')">
+        <button class="auth-submit" type="button" aria-haspopup="dialog" :disabled="saving || deleting" @click="openCreate()">
           <span aria-hidden="true">+</span> {{ text.newCategory }}
         </button>
       </div>
@@ -324,64 +318,16 @@ async function toggleForm(form: "category" | "subcategory") {
               <button
                 class="category-add"
                 type="button"
-                :aria-expanded="subcategoryFormOpen && parentId === category.id"
+                aria-haspopup="dialog"
                 :disabled="saving || deleting"
-                @click="toggleForm('subcategory')"
+                @click="openCreate(category)"
               >
                 <span aria-hidden="true">+</span> {{ text.newSubcategory }}
               </button>
-              <form
-                v-if="subcategoryFormOpen && parentId === category.id"
-                class="auth-form category-inline-form"
-                :action="'/category/' + category.id + '/subcategory'"
-                method="post"
-                @submit.prevent="createSubcategory"
-                @invalid.capture.prevent="createValidation.invalid"
-                @input="createValidation.clearValidError"
-              >
-                <div class="auth-field">
-                  <label for="subcategory-name">{{ text.subcategoryName }}</label>
-                  <input
-                    id="subcategory-name"
-                    :ref="(element) => subcategoryInput = element as HTMLInputElement | null"
-                    v-model="subcategoryName"
-                    name="name"
-                    pattern=".*\S.*"
-                    required
-                    :readonly="saving"
-                    v-bind="createValidation.attributes('subcategory-name')"
-                  />
-                  <p v-if="createValidation.errors['subcategory-name']" id="subcategory-name-error" class="field-error" role="alert">
-                    {{ createValidation.errors["subcategory-name"] }}
-                  </p>
-                </div>
-                <button class="auth-submit" type="submit" :disabled="saving || deleting">{{ text.createSubcategory }}</button>
-              </form>
             </div>
           </article>
         </section>
-        <section v-show="categoryFormOpen" id="category-form" class="account-panel category-create">
-          <h2 id="new-category">{{ text.newCategory }}</h2>
-          <form
-            class="auth-form"
-            aria-labelledby="new-category"
-            action="/category"
-            method="post"
-            @submit.prevent="createCategory()"
-            @invalid.capture.prevent="createValidation.invalid"
-            @input="createValidation.clearValidError"
-          >
-            <div class="auth-field">
-              <label for="category-name">{{ text.categoryName }}</label>
-              <input id="category-name" ref="categoryInput" v-model="categoryName" name="name" pattern=".*\S.*" required :readonly="saving" v-bind="createValidation.attributes('category-name')" />
-              <p v-if="createValidation.errors['category-name']" id="category-name-error" class="field-error" role="alert">
-                {{ createValidation.errors["category-name"] }}
-              </p>
-            </div>
-            <button class="auth-submit" type="submit" :disabled="saving || deleting">{{ text.createCategory }}</button>
-          </form>
-        </section>
-        <section v-if="selectedCategory && !categoryFormOpen" class="account-panel category-preview">
+        <section v-if="selectedCategory" class="account-panel category-preview">
           <span class="category-marker" aria-hidden="true"></span>
           <div>
             <h2>{{ selectedCategory.name }}</h2>
@@ -390,6 +336,38 @@ async function toggleForm(form: "category" | "subcategory") {
         </section>
       </div>
     </template>
+    <dialog
+      ref="createDialog"
+      class="app-dialog"
+      aria-labelledby="create-category-title"
+      :aria-describedby="createParent ? 'create-category-parent' : undefined"
+      @cancel="saving && $event.preventDefault()"
+      @close="resetCreate"
+    >
+      <h1 id="create-category-title">{{ createParent ? text.newSubcategory : text.newCategory }}</h1>
+      <p v-if="createParent" id="create-category-parent">{{ text.subcategoryParent(createParent.name) }}</p>
+      <form
+        class="auth-form"
+        @submit.prevent="createCategory"
+        @invalid.capture.prevent="createValidation.invalid"
+        @input="createValidation.clearValidError"
+      >
+        <div class="auth-field">
+          <label for="create-category-name">{{ createParent ? text.subcategoryName : text.categoryName }}</label>
+          <input id="create-category-name" v-model="createName" name="name" pattern=".*\S.*" required autofocus :readonly="saving" v-bind="createValidation.attributes('create-category-name')" />
+          <p v-if="createValidation.errors['create-category-name']" id="create-category-name-error" class="field-error" role="alert">
+            {{ createValidation.errors["create-category-name"] }}
+          </p>
+        </div>
+        <p v-if="createError" class="auth-error" role="alert">{{ createError }}</p>
+        <div class="app-dialog-actions">
+          <button type="button" :disabled="saving" @click="createDialog?.close()">{{ text.cancel }}</button>
+          <button class="auth-submit" type="submit" :disabled="saving">
+            {{ saving ? text.saving : createParent ? text.createSubcategory : text.createCategory }}
+          </button>
+        </div>
+      </form>
+    </dialog>
     <dialog
       ref="deleteDialog"
       class="app-dialog"
