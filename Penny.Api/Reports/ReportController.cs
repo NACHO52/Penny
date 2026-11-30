@@ -15,6 +15,31 @@ namespace Penny.Api.Reports;
 [Route("report")]
 public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser> userManager) : ControllerBase
 {
+    [HttpGet("monthly-balance")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetMonthlyBalance(
+        [FromQuery] int accountId, [FromQuery] int year, CancellationToken cancellationToken)
+    {
+        var userId = userManager.GetUserId(User);
+        if (userId is null) return Unauthorized();
+        if (accountId <= 0 || year is < 1 or > 9999)
+            return BadRequest(new { error = "Enter a valid account ID and year." });
+
+        var rows = await db.GetMonthlyBalanceReportAsync(userId, accountId, year, cancellationToken);
+        if (rows.Count == 0) return NotFound(new { error = "Account not found." });
+
+        return Ok(rows.Select(row => new
+        {
+            row.Month,
+            Income = FormatAmount(row.Income),
+            Remainder = FormatAmount(row.Remainder),
+            Expense = FormatAmount(row.Expense),
+            row.ExpenseRatio,
+            AccumulatedBalance = FormatAmount(row.AccumulatedBalance),
+            AccumulatedExpense = FormatAmount(row.AccumulatedExpense)
+        }));
+    }
+
     [HttpGet("monthly-expenses")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetMonthlyExpenses(

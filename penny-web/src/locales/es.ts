@@ -206,6 +206,18 @@ export const es = {
     noExpenses: "Sin gastos",
     empty: "No hay movimientos para este mes.",
   },
+  monthlyBalance: {
+    title: "Balance Mensual",
+    summary: "Resumen por mes",
+    metric: "Concepto",
+    income: "Ingresos",
+    remainder: "Resto",
+    expense: "Gastos",
+    expenseRatio: "% del ingreso gastado",
+    accumulatedBalance: "Saldo acumulado",
+    accumulatedExpense: "Gasto acumulado",
+    comparison: "Ingresos y gastos por mes",
+  },
   report: {
     title: "Reporte anual de gastos",
     year: "Año",

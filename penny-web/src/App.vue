@@ -2,6 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import AccountOverview from "./components/AccountOverview.vue";
 import CategoryManager from "./components/CategoryManager.vue";
+import MonthlyBalanceReport from "./components/MonthlyBalanceReport.vue";
 import MonthlyExpenseReport from "./components/MonthlyExpenseReport.vue";
 import MonthlyMovementReport from "./components/MonthlyMovementReport.vue";
 import MovementHistory from "./components/MovementHistory.vue";
@@ -40,6 +41,7 @@ const pagePaths = {
   categories: "/categories",
   monthlyExpenses: "/reports/monthly-expenses",
   monthlyMovements: "/reports/monthly-movements",
+  monthlyBalance: "/reports/monthly-balance",
   profile: "/profile",
 } as const;
 type Page = keyof typeof pagePaths;
@@ -53,11 +55,12 @@ const pageTitles = {
   categories: es.home.categories,
   monthlyExpenses: es.report.title,
   monthlyMovements: es.monthlyMovements.title,
+  monthlyBalance: es.monthlyBalance.title,
   profile: es.home.profile,
 };
 
 function isReportPage(page: Page) {
-  return page === "monthlyExpenses" || page === "monthlyMovements";
+  return page === "monthlyExpenses" || page === "monthlyMovements" || page === "monthlyBalance";
 }
 
 function clearSession() {
@@ -404,6 +407,11 @@ async function signOut() {
               :aria-current="activePage === 'monthlyMovements' ? 'page' : undefined"
               @click="navigate($event, 'monthlyMovements')"
             >{{ es.monthlyMovements.title }}</a>
+            <a
+              :href="pagePaths.monthlyBalance"
+              :aria-current="activePage === 'monthlyBalance' ? 'page' : undefined"
+              @click="navigate($event, 'monthlyBalance')"
+            >{{ es.monthlyBalance.title }}</a>
           </div>
         </div>
       </nav>
@@ -479,6 +487,11 @@ async function signOut() {
               v-else-if="activePage === 'monthlyMovements' && accounts?.length"
               :accounts="accounts"
               :initial-account-id="movementAccountId"
+              @session-expired="clearSession"
+            />
+            <MonthlyBalanceReport
+              v-else-if="activePage === 'monthlyBalance' && accounts?.length"
+              :accounts="accounts"
               @session-expired="clearSession"
             />
             <template v-else>
