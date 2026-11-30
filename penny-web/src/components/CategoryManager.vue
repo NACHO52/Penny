@@ -3,9 +3,11 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { es } from "../locales/es";
 import { useFieldValidation } from "../fieldValidation";
 import ActionIcon from "./ActionIcon.vue";
+import CategoryColorPicker from "./CategoryColorPicker.vue";
+import { categoryColors, categoryColorValue } from "../categoryColors";
 
 type Subcategory = { id: number; name: string };
-type Category = { id: number; name: string; subcategories: Subcategory[] };
+type Category = { id: number; name: string; color: number; subcategories: Subcategory[] };
 type CategoryTarget = { category: Category; subcategory?: Subcategory };
 
 const emit = defineEmits<{
@@ -15,6 +17,7 @@ const emit = defineEmits<{
 const text = es.category;
 const categories = ref<Category[]>([]);
 const createName = ref("");
+const createColor = ref(0);
 const parentId = ref<number>();
 const createDialog = ref<HTMLDialogElement>();
 const createParent = ref<Category>();
@@ -34,6 +37,7 @@ const deleteErrorButton = ref<HTMLButtonElement>();
 const renameTarget = ref<CategoryTarget>();
 const renameDialog = ref<HTMLDialogElement>();
 const renameName = ref("");
+const renameColor = ref(0);
 const renameError = ref("");
 const renameValidation = useFieldValidation({ "rename-name": es.validation.name });
 const listHeading = ref<HTMLHeadingElement>();
@@ -77,7 +81,7 @@ async function createCategory() {
     const response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(parent ? { name } : { name, color: createColor.value }),
     });
     if (response.status === 401) {
       emit("session-expired");
@@ -114,6 +118,10 @@ async function openCreate(parent?: Category) {
   if (saving.value || deleting.value || createDialog.value?.open) return;
   resetCreate();
   createParent.value = parent;
+  if (!parent) {
+    const usedColors = new Set(categories.value.map(category => category.color));
+    createColor.value = Math.max(0, categoryColors.findIndex((_, index) => !usedColors.has(index)));
+  }
   await nextTick();
   createDialog.value?.showModal();
 }
@@ -139,6 +147,7 @@ async function openRename(category: Category, subcategory?: Subcategory) {
 
   renameTarget.value = { category, subcategory };
   renameName.value = (subcategory ?? category).name;
+  renameColor.value = category.color ?? 0;
   removalStatus.value = "";
   await nextTick();
   renameDialog.value?.showModal();
@@ -156,7 +165,7 @@ async function saveName() {
     const response = await fetch(itemPath(target), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(subcategory ? { name } : { name, color: renameColor.value }),
     });
     if (response.status === 401) {
       emit("session-expired");
@@ -177,6 +186,7 @@ async function saveName() {
       category.subcategories.sort((first, second) => byName.compare(first.name, second.name));
     } else {
       category.name = name;
+      category.color = renameColor.value;
       categories.value.sort((first, second) => byName.compare(first.name, second.name));
     }
     renameDialog.value?.close();
@@ -288,7 +298,7 @@ function resetDeletion() {
               :disabled="saving || deleting"
               @click="selectCategory(category.id)"
             >
-              <span class="category-marker" aria-hidden="true"></span>
+              <span class="category-marker" :style="{ backgroundColor: categoryColorValue(category.color) }" aria-hidden="true"></span>
               <span><strong>{{ category.name }}</strong><small>{{ text.subcategoryCount(category.subcategories.length) }}</small></span>
               <span class="category-disclosure" aria-hidden="true">{{ parentId === category.id ? "−" : "+" }}</span>
             </button>
@@ -328,7 +338,7 @@ function resetDeletion() {
           </article>
         </section>
         <section v-if="selectedCategory" class="account-panel category-preview">
-          <span class="category-marker" aria-hidden="true"></span>
+          <span class="category-marker" :style="{ backgroundColor: categoryColorValue(selectedCategory.color) }" aria-hidden="true"></span>
           <div>
             <h2>{{ selectedCategory.name }}</h2>
             <p>{{ text.subcategoryCount(selectedCategory.subcategories.length) }}</p>
@@ -359,6 +369,7 @@ function resetDeletion() {
             {{ createValidation.errors["create-category-name"] }}
           </p>
         </div>
+        <CategoryColorPicker v-if="!createParent" v-model="createColor" name="create-category-color" :disabled="saving" />
         <p v-if="createError" class="auth-error" role="alert">{{ createError }}</p>
         <div class="app-dialog-actions">
           <button type="button" :disabled="saving" @click="createDialog?.close()">{{ text.cancel }}</button>
@@ -412,6 +423,7 @@ function resetDeletion() {
             {{ renameValidation.errors["rename-name"] }}
           </p>
         </div>
+        <CategoryColorPicker v-if="!renameTarget?.subcategory" v-model="renameColor" name="edit-category-color" :disabled="saving" />
         <p v-if="renameError" class="auth-error" role="alert">{{ renameError }}</p>
         <div class="app-dialog-actions">
           <button type="button" :disabled="saving" @click="renameDialog?.close()">{{ text.cancel }}</button>

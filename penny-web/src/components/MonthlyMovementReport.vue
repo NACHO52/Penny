@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { formatCurrency, type Account } from "../account";
+import { categoryColorValue } from "../categoryColors";
 import { es } from "../locales/es";
 import { formatMovementDate, type Movement } from "../movement";
 import DataGrid, { type GridColumn, type SortDirection } from "./DataGrid.vue";
@@ -9,6 +10,7 @@ type Column = "category" | "subcategory" | "date" | "description" | "amount";
 type Amount = `${number}`;
 type Report = {
   items: { movement: Movement; categoryName: string | null; subcategoryName: string | null }[];
+  expensesByCategory?: { categoryId: number | null; name: string | null; color: number | null; total: Amount }[];
   incomeTotal: Amount;
   maximumExpense: Amount | null;
   minimumExpense: Amount | null;
@@ -37,6 +39,14 @@ const months = Array.from({ length: 12 }, (_, index) => ({
   name: monthFormat.format(new Date(Date.UTC(2000, index, 1))),
 }));
 const collator = new Intl.Collator("es-AR", { numeric: true, sensitivity: "base" });
+const categoryExpenses = computed(() => {
+  const expenses = report.value?.expensesByCategory ?? [];
+  const maximum = Number(expenses[0]?.total ?? 0);
+  return expenses.map(expense => ({
+    ...expense,
+    width: maximum > 0 ? Number(expense.total) / maximum * 100 + "%" : "0%",
+  }));
+});
 const textFields = { category: "categoryName", subcategory: "subcategoryName", description: "description" } as const;
 const columns: GridColumn<Column>[] = [
   { key: "category", label: movementText.category, sortable: true },
@@ -139,35 +149,53 @@ watch([filters, retry], async ([selected], _, onCleanup) => {
       <div><dt>{{ text.minimumExpense }}</dt><dd>{{ displayAmount(report.minimumExpense) }}</dd></div>
     </dl>
 
-    <h2 id="monthly-movement-table-title">{{ es.home.movements }}</h2>
-    <DataGrid
-      labelled-by="monthly-movement-table-title"
-      :columns="columns"
-      :rows="sortedRows"
-      :sort="sort"
-      :direction="direction"
-      :loading="loading"
-      @sort-change="changeSort"
-    >
-      <template #cell="{ row, column }">
-        <template v-if="column === 'category'">{{ row.categoryName ?? "—" }}</template>
-        <template v-else-if="column === 'subcategory'">{{ row.subcategoryName ?? "—" }}</template>
-        <time v-else-if="column === 'date'" :datetime="row.movementDate">
-          {{ formatMovementDate(row.movementDate) }}
-        </time>
-        <template v-else-if="column === 'description'">{{ row.description }}</template>
-        <span v-else :class="row.type === 1 ? 'movement-income' : 'movement-expense'">
-          {{ row.type === 1 ? "+" : "−" }} {{ displayAmount(row.exactAmount as Amount) }}
-        </span>
-      </template>
-      <template #status>
-        <p v-if="loading" role="status">{{ reportText.loading }}</p>
-        <template v-else-if="error">
-          <p class="auth-error" role="alert">{{ reportText.loadError }}</p>
-          <button class="auth-submit" type="button" @click="retry++">{{ reportText.retry }}</button>
+    <details v-show="report?.expensesByCategory" class="monthly-report-panel category-expense-chart" open>
+      <summary>{{ text.expensesByCategory }}</summary>
+      <ul v-if="categoryExpenses.length" role="list">
+        <li v-for="expense in categoryExpenses" :key="expense.categoryId ?? 'uncategorized'">
+          <div class="category-expense-label">
+            <span>{{ expense.name ?? text.uncategorized }}</span>
+            <strong>{{ displayAmount(expense.total) }}</strong>
+          </div>
+          <div class="category-expense-track" aria-hidden="true">
+            <span :style="{ inlineSize: expense.width, '--category-color': categoryColorValue(expense.color) }"></span>
+          </div>
+        </li>
+      </ul>
+      <p v-else>{{ text.noExpenses }}</p>
+    </details>
+
+    <details class="monthly-report-panel" open>
+      <summary id="monthly-movement-table-title">{{ es.home.movements }}</summary>
+      <DataGrid
+        labelled-by="monthly-movement-table-title"
+        :columns="columns"
+        :rows="sortedRows"
+        :sort="sort"
+        :direction="direction"
+        :loading="loading"
+        @sort-change="changeSort"
+      >
+        <template #cell="{ row, column }">
+          <template v-if="column === 'category'">{{ row.categoryName ?? "—" }}</template>
+          <template v-else-if="column === 'subcategory'">{{ row.subcategoryName ?? "—" }}</template>
+          <time v-else-if="column === 'date'" :datetime="row.movementDate">
+            {{ formatMovementDate(row.movementDate) }}
+          </time>
+          <template v-else-if="column === 'description'">{{ row.description }}</template>
+          <span v-else :class="row.type === 1 ? 'movement-income' : 'movement-expense'">
+            {{ row.type === 1 ? "+" : "−" }} {{ displayAmount(row.exactAmount as Amount) }}
+          </span>
         </template>
-        <p v-else role="status">{{ text.empty }}</p>
-      </template>
-    </DataGrid>
+        <template #status>
+          <p v-if="loading" role="status">{{ reportText.loading }}</p>
+          <template v-else-if="error">
+            <p class="auth-error" role="alert">{{ reportText.loadError }}</p>
+            <button class="auth-submit" type="button" @click="retry++">{{ reportText.retry }}</button>
+          </template>
+          <p v-else role="status">{{ text.empty }}</p>
+        </template>
+      </DataGrid>
+    </details>
   </div>
 </template>

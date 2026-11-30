@@ -39,6 +39,7 @@ public sealed class CategoryController : ControllerBase
             .Select(category => new CategoryResponseDTO(
                 category.Id,
                 category.Name,
+                category.Color ?? (category.Id - 1) % Domain.Category.Category.DefaultColorCount,
                 _db.Subcategories
                     .Where(subcategory => subcategory.CategoryId == category.Id)
                     .OrderBy(subcategory => subcategory.Name)
@@ -54,7 +55,7 @@ public sealed class CategoryController : ControllerBase
 
     [HttpPost]
     public async Task<IActionResult> CreateCategory(
-        CategoryNameRequestDTO request,
+        CategoryRequestDTO request,
         CancellationToken cancellationToken)
     {
         var userId = _userManager.GetUserId(User);
@@ -68,6 +69,10 @@ public sealed class CategoryController : ControllerBase
         {
             return BadRequest(new { error = "Enter a category name." });
         }
+        if (request.Color is < 0 or >= Domain.Category.Category.ColorCount)
+        {
+            return BadRequest(new { error = "Select a valid category color." });
+        }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         if (!await _db.LockUserAsync(userId, cancellationToken))
@@ -80,13 +85,14 @@ public sealed class CategoryController : ControllerBase
             return Conflict(new { error = "A category with that name already exists." });
         }
 
-        var category = new Domain.Category.Category { Name = name, UserId = userId };
+        var category = new Domain.Category.Category { Name = name, UserId = userId, Color = request.Color };
         _db.Categories.Add(category);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created,
-            new CategoryResponseDTO(category.Id, category.Name, []));
+            new CategoryResponseDTO(category.Id, category.Name,
+                category.Color ?? Domain.Category.Category.DefaultColor(category.Id), []));
     }
 
     [HttpPost("{categoryId:int}/subcategory")]
@@ -137,7 +143,7 @@ public sealed class CategoryController : ControllerBase
 
     [HttpPatch("{categoryId:int}")]
     public async Task<IActionResult> RenameCategory(
-        int categoryId, CategoryNameRequestDTO request, CancellationToken cancellationToken)
+        int categoryId, CategoryRequestDTO request, CancellationToken cancellationToken)
     {
         var userId = _userManager.GetUserId(User);
         if (userId is null)
@@ -149,6 +155,10 @@ public sealed class CategoryController : ControllerBase
         if (string.IsNullOrWhiteSpace(name))
         {
             return BadRequest(new { error = "Enter a category name." });
+        }
+        if (request.Color is < 0 or >= Domain.Category.Category.ColorCount)
+        {
+            return BadRequest(new { error = "Select a valid category color." });
         }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
@@ -169,7 +179,8 @@ public sealed class CategoryController : ControllerBase
         }
 
         var updated = await target.ExecuteUpdateAsync(
-            fields => fields.SetProperty(item => item.Name, name), cancellationToken);
+            fields => fields.SetProperty(item => item.Name, name)
+                .SetProperty(item => item.Color, item => request.Color ?? item.Color), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return updated == 0 ? NotFound() : NoContent();
     }

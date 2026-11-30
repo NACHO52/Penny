@@ -707,6 +707,65 @@ button:disabled {
   border-radius: 0.625rem;
 }
 
+.category-color-picker {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.category-color-picker legend {
+  margin-block-end: var(--space-sm);
+  font-weight: 600;
+}
+
+.category-color-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.category-color-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+.category-color-options input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+
+.category-color-swatch {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+}
+
+.category-color-options input:checked + span {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.category-color-options label:has(input:focus-visible) {
+  outline: 2px dashed currentColor;
+  outline-offset: 1px;
+  border-radius: var(--radius-control);
+}
+
+@media (forced-colors: active) {
+  .category-color-swatch {
+    forced-color-adjust: none;
+  }
+}
+
 .category-disclosure {
   font-size: 1.25rem;
 }
@@ -986,6 +1045,89 @@ button:disabled {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.monthly-report-panel {
+  margin-block-end: var(--space-lg);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+
+.monthly-report-panel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  list-style: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.monthly-report-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.monthly-report-panel > summary::after {
+  content: "";
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-inline-end: 0.25rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.monthly-report-panel[open] > summary {
+  margin-block-end: var(--space-md);
+}
+
+.monthly-report-panel[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.category-expense-chart ul {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-expense-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-md);
+  margin-block-end: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.category-expense-label strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.category-expense-track {
+  display: flex;
+  block-size: 0.625rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--color-canvas);
+}
+
+.category-expense-track span {
+  min-inline-size: 2px;
+  border-radius: inherit;
+  background-color: var(--category-color);
+}
+
+@media (forced-colors: active) {
+  .category-expense-track span {
+    background-color: Highlight;
+  }
 }
 
 .movement-history-heading {

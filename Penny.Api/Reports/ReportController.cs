@@ -85,6 +85,9 @@ public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser
 
         var items = await (
             from movement in movements
+            join category in db.Categories.Where(category => category.UserId == userId)
+                on movement.CategoryId equals (int?)category.Id into categories
+            from category in categories.DefaultIfEmpty()
             orderby movement.MovementDate descending, movement.Id descending
             select new
             {
@@ -92,9 +95,8 @@ public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser
                     movement.Id, movement.AccountId, movement.Type,
                     DateOnly.FromDateTime(movement.MovementDate), movement.CategoryId,
                     movement.SubcategoryId, movement.Amount, movement.Description),
-                CategoryName = db.Categories
-                    .Where(category => category.Id == movement.CategoryId && category.UserId == userId)
-                    .Select(category => category.Name).FirstOrDefault(),
+                CategoryName = category == null ? null : category.Name,
+                CategoryColor = category == null ? (int?)null : category.Color ?? (category.Id - 1) % Domain.Category.Category.DefaultColorCount,
                 SubcategoryName = db.Subcategories
                     .Where(subcategory => subcategory.Id == movement.SubcategoryId &&
                         subcategory.CategoryId == movement.CategoryId &&
@@ -104,14 +106,31 @@ public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser
 
         var incomeTotal = items.Where(item => item.Movement.Type == MovementType.Income)
             .Sum(item => item.Movement.Amount);
-        var expenses = items.Where(item => item.Movement.Type == MovementType.Expense)
-            .Select(item => (decimal?)item.Movement.Amount);
-        var maximum = expenses.Max();
-        var minimum = expenses.Min();
+        var expenses = items.Where(item => item.Movement.Type == MovementType.Expense).ToList();
+        var maximum = expenses.Max(item => (decimal?)item.Movement.Amount);
+        var minimum = expenses.Min(item => (decimal?)item.Movement.Amount);
+        var expensesByCategory = expenses.GroupBy(item => new
+            {
+                CategoryId = item.CategoryName is null ? null : item.Movement.CategoryId,
+                item.CategoryName,
+                item.CategoryColor
+            })
+            .Select(group => new { group.Key, Total = group.Sum(item => item.Movement.Amount) })
+            .OrderByDescending(group => group.Total)
+            .ThenBy(group => group.Key.CategoryName)
+            .ThenBy(group => group.Key.CategoryId)
+            .Select(group => new
+            {
+                group.Key.CategoryId,
+                Name = group.Key.CategoryName,
+                Color = group.Key.CategoryColor,
+                Total = FormatAmount(group.Total),
+            });
 
         return Ok(new
         {
-            Items = items,
+            Items = items.Select(item => new { item.Movement, item.CategoryName, item.SubcategoryName }),
+            ExpensesByCategory = expensesByCategory,
             IncomeTotal = FormatAmount(incomeTotal),
             MaximumExpense = maximum.HasValue ? FormatAmount(maximum.Value) : null,
             MinimumExpense = minimum.HasValue ? FormatAmount(minimum.Value) : null
