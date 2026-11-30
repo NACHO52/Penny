@@ -12,8 +12,9 @@ type Report = {
   items: { movement: Movement; categoryName: string | null; subcategoryName: string | null }[];
   expensesByCategory?: { categoryId: number | null; name: string | null; color: number | null; total: Amount }[];
   incomeTotal: Amount;
-  maximumExpense: Amount | null;
-  minimumExpense: Amount | null;
+  expenseTotal?: Amount;
+  expenseChange: Amount | null;
+  expenseChangeRatio: number | null;
 };
 
 const props = defineProps<{ accounts: Account[]; initialAccountId?: number }>();
@@ -34,6 +35,9 @@ const error = ref(false);
 const sort = ref<Column>("date");
 const direction = ref<SortDirection>("asc");
 const monthFormat = new Intl.DateTimeFormat("es-AR", { month: "long", timeZone: "UTC" });
+const percentFormat = new Intl.NumberFormat("es-AR", {
+  style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2,
+});
 const months = Array.from({ length: 12 }, (_, index) => ({
   number: index + 1,
   name: monthFormat.format(new Date(Date.UTC(2000, index, 1))),
@@ -62,6 +66,14 @@ const rows = computed(() => (report.value?.items ?? []).map(({ movement, categor
   subcategoryName: subcategoryName ?? (movement.type === 2 && movement.subcategoryId === null ? movementText.otherSubcategory : null),
   signedCents: BigInt(movement.exactAmount.replace(".", "")) * (movement.type === 1 ? 1n : -1n),
 })));
+const expenseTotal = computed<Amount>(() => {
+  const total = report.value?.expenseTotal;
+  if (total != null && Number.isFinite(Number(total))) return total;
+
+  const cents = rows.value.reduce((sum, row) => row.type === 2 ? sum - row.signedCents : sum, 0n);
+  const digits = cents.toString().padStart(3, "0");
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}` as Amount;
+});
 const sortedRows = computed(() => {
   const column = sort.value;
   const order = direction.value === "asc" ? 1 : -1;
@@ -88,9 +100,19 @@ function applyFilters() {
   filters.value = { accountId: accountId.value, year: year.value, month: month.value };
 }
 
-function displayAmount(value: Amount | null) {
-  return value === null ? text.noExpenses : account.value && formatCurrency(value, account.value.currencyCode);
+function displayAmount(value: Amount) {
+  return account.value && formatCurrency(value, account.value.currencyCode);
 }
+
+const expenseChangeText = computed(() => {
+  const change = report.value?.expenseChange;
+  if (change == null) return text.noPreviousMonth;
+  if (Number(change) === 0) return text.noExpenseChange;
+
+  const amount = (Number(change) > 0 ? "+" : "") + displayAmount(change);
+  const ratio = report.value?.expenseChangeRatio;
+  return ratio == null ? amount : `${amount} (${percentFormat.format(ratio)})`;
+});
 
 watch([filters, retry], async ([selected], _, onCleanup) => {
   const controller = new AbortController();
@@ -145,8 +167,8 @@ watch([filters, retry], async ([selected], _, onCleanup) => {
 
     <dl v-if="report" class="monthly-movement-totals">
       <div><dt>{{ text.incomeTotal }}</dt><dd>{{ displayAmount(report.incomeTotal) }}</dd></div>
-      <div><dt>{{ text.maximumExpense }}</dt><dd>{{ displayAmount(report.maximumExpense) }}</dd></div>
-      <div><dt>{{ text.minimumExpense }}</dt><dd>{{ displayAmount(report.minimumExpense) }}</dd></div>
+      <div><dt>{{ text.expenseTotal }}</dt><dd>{{ displayAmount(expenseTotal) }}</dd></div>
+      <div><dt>{{ text.expenseChange }}</dt><dd>{{ expenseChangeText }}</dd></div>
     </dl>
 
     <details v-show="report?.expensesByCategory" class="monthly-report-panel category-expense-chart" open>

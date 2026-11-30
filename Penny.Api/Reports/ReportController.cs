@@ -107,8 +107,18 @@ public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser
         var incomeTotal = items.Where(item => item.Movement.Type == MovementType.Income)
             .Sum(item => item.Movement.Amount);
         var expenses = items.Where(item => item.Movement.Type == MovementType.Expense).ToList();
-        var maximum = expenses.Max(item => (decimal?)item.Movement.Amount);
-        var minimum = expenses.Min(item => (decimal?)item.Movement.Amount);
+        var expenseTotal = expenses.Sum(item => item.Movement.Amount);
+        decimal? previousExpenseTotal = null;
+        if (firstDay > DateTime.MinValue)
+        {
+            var previousMonth = firstDay.AddMonths(-1);
+            previousExpenseTotal = await db.Movements
+                .Where(movement => movement.AccountId == accountId && movement.Type == MovementType.Expense &&
+                    movement.MovementDate >= previousMonth && movement.MovementDate < firstDay &&
+                    accounts.Any(account => account.Id == movement.AccountId))
+                .SumAsync(movement => movement.Amount, cancellationToken);
+        }
+        var expenseChange = expenseTotal - previousExpenseTotal;
         var expensesByCategory = expenses.GroupBy(item => new
             {
                 CategoryId = item.CategoryName is null ? null : item.Movement.CategoryId,
@@ -132,8 +142,9 @@ public sealed class ReportController(PennyDbContext db, UserManager<IdentityUser
             Items = items.Select(item => new { item.Movement, item.CategoryName, item.SubcategoryName }),
             ExpensesByCategory = expensesByCategory,
             IncomeTotal = FormatAmount(incomeTotal),
-            MaximumExpense = maximum.HasValue ? FormatAmount(maximum.Value) : null,
-            MinimumExpense = minimum.HasValue ? FormatAmount(minimum.Value) : null
+            ExpenseTotal = FormatAmount(expenseTotal),
+            ExpenseChange = expenseChange.HasValue ? FormatAmount(expenseChange.Value) : null,
+            ExpenseChangeRatio = previousExpenseTotal > 0 ? expenseChange / previousExpenseTotal : null
         });
     }
 
