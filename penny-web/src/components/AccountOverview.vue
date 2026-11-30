@@ -3,15 +3,18 @@ import { nextTick, onMounted, ref, watch } from "vue";
 import { es } from "../locales/es";
 import { useFieldValidation } from "../fieldValidation";
 import { formatCurrency, type Account, type CurrencyCode } from "../account";
+import { formatMovementDate } from "../movement";
 
-const props = defineProps<{ showOverview: boolean; movementRevision: number }>();
+const props = defineProps<{ showOverview: boolean; movementRevision: number; movementPath: (accountId: number) => string }>();
 const emit = defineEmits<{
   "session-expired": [];
   "accounts-changed": [Account[] | null];
   "new-movement": [accountId: number];
+  "view-movements": [event: MouseEvent, accountId: number];
   success: [message: string];
 }>();
 const text = es.account;
+const comparisonPercent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1 });
 const accounts = ref<Account[] | null>(null);
 const loading = ref(true);
 const saving = ref(false);
@@ -27,6 +30,12 @@ const renameName = ref("");
 const renameError = ref("");
 const renameValidation = useFieldValidation({ "rename-account-name": es.validation.name });
 const renaming = ref(false);
+
+function formatBalanceDifference(difference: `${number}`, currencyCode: CurrencyCode) {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency", currency: text.currencies[currencyCode], currencyDisplay: "narrowSymbol", signDisplay: "exceptZero",
+  }).format(difference);
+}
 
 onMounted(loadAccounts);
 watch(() => props.movementRevision, loadAccounts);
@@ -212,11 +221,32 @@ async function renameAccount() {
 
     <template v-if="!loadError && !loading && accounts">
       <div v-for="account in accounts" :key="account.id" class="account-summary">
-        <dl>
-          <dt>{{ text.currentBalance }}</dt>
-          <dd>{{ formatCurrency(account.currentBalance, account.currencyCode) }}</dd>
-        </dl>
-        <h3>{{ account.name }}</h3>
+        <div class="account-summary-balances">
+          <div>
+            <dl>
+              <dt>{{ text.currentBalance }}</dt>
+              <dd>{{ formatCurrency(account.currentBalance, account.currencyCode) }}</dd>
+            </dl>
+            <h3>{{ account.name }}</h3>
+          </div>
+          <div v-if="account.balanceComparison" class="account-balance-comparison">
+            <span>{{ text.balanceComparedWith(formatMovementDate(account.balanceComparison.referenceDate)) }}</span>
+            <div :class="{
+              'account-balance-increase': Number(account.balanceComparison.difference) > 0,
+              'account-balance-decrease': Number(account.balanceComparison.difference) < 0,
+            }">
+              <span v-if="Number(account.balanceComparison.difference) !== 0" aria-hidden="true" class="account-balance-arrow">
+                {{ Number(account.balanceComparison.difference) > 0 ? '↑' : '↓' }}
+              </span>
+              <strong v-if="account.balanceComparison.ratio !== null">
+                {{ comparisonPercent.format(account.balanceComparison.ratio) }}
+              </strong>
+              <strong :class="{ 'account-balance-difference': account.balanceComparison.ratio !== null }">
+                {{ formatBalanceDifference(account.balanceComparison.difference, account.currencyCode) }}
+              </strong>
+            </div>
+          </div>
+        </div>
         <div class="account-actions">
           <button
             class="account-new-movement"
@@ -226,6 +256,12 @@ async function renameAccount() {
           >
             <span aria-hidden="true">+</span> {{ es.home.newMovement }}
           </button>
+          <a
+            class="account-movements-link"
+            :href="movementPath(account.id)"
+            :aria-label="text.viewMovementsFor(account.name)"
+            @click="emit('view-movements', $event, account.id)"
+          >{{ text.viewMovements }}</a>
           <button
             class="account-rename"
             type="button"

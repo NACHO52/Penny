@@ -167,11 +167,11 @@ function selectMovementAccount(accountId: number) {
   syncPage();
 }
 
-function navigate(event: MouseEvent, page: Page) {
+function navigate(event: MouseEvent, page: Page, accountId?: number) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
   event.preventDefault();
-  return openPage(page);
+  return openPage(page, accountId);
 }
 
 async function openPage(page: Page, accountId = movementAccountId.value) {
@@ -454,9 +454,11 @@ async function signOut() {
         <AccountOverview
           :key="currentUser.id"
           :show-overview="activePage === 'home'"
+          :movement-path="movementPath"
           :movement-revision="movementRevision"
           @accounts-changed="accounts = $event"
           @new-movement="movementDialog?.open($event)"
+          @view-movements="(event, accountId) => navigate(event, 'movements', accountId)"
           @success="showSuccess"
           @session-expired="clearSession"
         >

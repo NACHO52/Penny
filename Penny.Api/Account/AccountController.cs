@@ -13,6 +13,7 @@ namespace Penny.Api.Account;
 public sealed class AccountController : ControllerBase
 {
     private const string NameCollation = "Latin1_General_100_CI_AS";
+    private static readonly TimeZoneInfo AccountTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires");
 
     private readonly PennyDbContext _db;
     private readonly UserManager<IdentityUser> _userManager;
@@ -32,6 +33,10 @@ public sealed class AccountController : ControllerBase
             return Unauthorized();
         }
 
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, AccountTimeZone).Date;
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        var previousMonthStart = monthStart.AddMonths(-1);
+        var tomorrow = today.AddDays(1);
         var accounts = await _db.Accounts
             .Where(account => account.UserId == userId)
             .OrderBy(account => account.Id)
@@ -43,6 +48,13 @@ public sealed class AccountController : ControllerBase
                 account.InitialBalance,
                 MovementTotal = _db.Movements
                     .Where(movement => movement.AccountId == account.Id)
+                    .Sum(movement => movement.Type == MovementType.Income ? movement.Amount : -movement.Amount),
+                PreviousMovementTotal = _db.Movements
+                    .Where(movement => movement.AccountId == account.Id &&
+                        movement.MovementDate >= previousMonthStart && movement.MovementDate < monthStart)
+                    .Sum(movement => movement.Type == MovementType.Income ? movement.Amount : -movement.Amount),
+                MonthToDateMovementTotal = _db.Movements
+                    .Where(movement => movement.AccountId == account.Id && movement.MovementDate >= monthStart && movement.MovementDate < tomorrow)
                     .Sum(movement => movement.Type == MovementType.Income ? movement.Amount : -movement.Amount)
             })
             .ToListAsync(cancellationToken);
@@ -52,7 +64,9 @@ public sealed class AccountController : ControllerBase
             account.Name,
             account.CurrencyCode,
             account.InitialBalance,
-            account.InitialBalance + account.MovementTotal)));
+            account.InitialBalance + account.MovementTotal,
+            AccountBalanceComparisonDTO.Create(monthStart, account.PreviousMovementTotal,
+                account.MonthToDateMovementTotal))));
     }
 
     [HttpPost]
@@ -94,7 +108,9 @@ public sealed class AccountController : ControllerBase
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return StatusCode(StatusCodes.Status201Created, AccountMapper.ToResponse(account));
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, AccountTimeZone);
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        return StatusCode(StatusCodes.Status201Created, AccountMapper.ToResponse(account, monthStart));
     }
 
     [HttpPatch("{accountId:int}")]

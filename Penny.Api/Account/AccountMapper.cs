@@ -16,13 +16,14 @@ internal static class AccountMapper
     }
 
 
-    public static AccountResponseDTO ToResponse(AccountEntity account)
+    public static AccountResponseDTO ToResponse(AccountEntity account, DateTime monthStart)
     {
         return new AccountResponseDTO(
             account.Id,
             account.Name,
             account.CurrencyCode,
             account.InitialBalance,
-            account.InitialBalance);
+            account.InitialBalance,
+            AccountBalanceComparisonDTO.Create(monthStart, 0, 0));
     }
 }

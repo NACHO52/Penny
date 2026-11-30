@@ -9,6 +9,7 @@ export type Account = {
   currencyCode: CurrencyCode;
   initialBalance: number;
   currentBalance: `${number}`;
+  balanceComparison?: { referenceDate: string; difference: `${number}`; ratio: number | null };
 };
 
 export function formatCurrency(amount: number | `${number}`, currencyCode: CurrencyCode) {

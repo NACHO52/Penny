@@ -497,6 +497,7 @@ button:disabled {
 }
 
 .account-summary {
+  container-type: inline-size;
   padding: clamp(1.5rem, 4vw, 2.125rem);
   border-radius: 1rem;
   color: var(--color-surface);
@@ -506,6 +507,41 @@ button:disabled {
 
 .account-summary + .account-summary {
   margin-block-start: var(--space-md);
+}
+
+.account-summary-balances {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.account-balance-comparison {
+  padding-inline-start: var(--space-lg);
+  border-inline-start: 1px solid #475569;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.account-balance-comparison strong,
+.account-balance-arrow {
+  font-size: 1.125rem;
+}
+
+.account-balance-arrow { margin-inline-end: 0.2rem; }
+.account-balance-increase { color: #6ee7b7; }
+.account-balance-decrease { color: #fda4af; }
+.account-balance-comparison .account-balance-difference { display: block; font-size: inherit; }
+
+@container (inline-size < 24rem) {
+  .account-summary-balances { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
+  .account-balance-comparison {
+    padding-inline-start: 0;
+    padding-block-start: var(--space-sm);
+    border-inline-start: 0;
+    border-block-start: 1px solid #475569;
+  }
 }
 
 .account-actions {
@@ -527,18 +563,33 @@ button:disabled {
   background: #fbbf24;
 }
 
-.account-rename {
+.account-rename,
+.account-movements-link {
   border-color: #94a3b8;
   color: var(--color-surface);
   background: transparent;
 }
 
-.account-rename:hover {
+.account-rename:hover,
+.account-movements-link:hover {
   background: var(--color-primary-hover);
 }
 
-.account-actions button:focus-visible {
-  outline-color: var(--color-accent);
+.account-movements-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-md);
+  border: 1px solid #94a3b8;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-actions :is(button, a):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .account-summary dl {
