@@ -216,9 +216,8 @@ export const es = {
     income: "Ingresos",
     remainder: "Resto",
     expense: "Gastos",
-    expenseRatio: "% del ingreso gastado",
+    expenseRatio: "% gastado",
     accumulatedBalance: "Saldo acumulado",
-    accumulatedExpense: "Gasto acumulado",
     comparison: "Ingresos y gastos por mes",
   },
   report: {

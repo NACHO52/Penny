@@ -11,7 +11,6 @@ type Month = {
   expense: Amount;
   expenseRatio: number | null;
   accumulatedBalance: Amount;
-  accumulatedExpense: Amount;
 };
 
 const props = defineProps<{ accounts: Account[] }>();
@@ -36,7 +35,7 @@ const monthDate = (month: number) => new Date(Date.UTC(2000, month - 1, 1));
 const capitalize = (label: string) => label.charAt(0).toLocaleUpperCase("es-AR") + label.slice(1);
 const monthName = (month: number) => capitalize(monthFormat.format(monthDate(month)));
 const accumulatedDescription = computed(() => months.value.map(month =>
-  `${monthName(month.month)}: ${chartAmount.format(month.accumulatedExpense)}`,
+  `${monthName(month.month)}: ${chartAmount.format(month.accumulatedBalance)}`,
 ).join(", "));
 
 function consult() {
@@ -75,18 +74,26 @@ const top = 16;
 const baseline = 206;
 const barWidth = 14;
 
-function chartScale(maximum: number) {
-  const roughStep = (maximum || 1) / 4;
+function chartScale(maximum: number, minimum = 0) {
+  const roughStep = ((maximum - minimum) || 1) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(roughStep));
   const step = Math.ceil(roughStep / magnitude) * magnitude;
-  const y = (value: number) => baseline - value / (4 * step) * (baseline - top);
-  const ticks = Array.from({ length: 5 }, (_, index) => ({ value: index * step, y: y(index * step) }));
+  const firstTick = Math.floor(minimum / step);
+  const lastTick = Math.max(firstTick + 4, Math.ceil(maximum / step));
+  const lower = firstTick * step;
+  const range = (lastTick - firstTick) * step;
+  const y = (value: number) => baseline - (value - lower) / range * (baseline - top);
+  const ticks = Array.from({ length: lastTick - firstTick + 1 }, (_, index) => {
+    const value = (firstTick + index) * step;
+    return { value, y: y(value) };
+  });
   return { y, ticks };
 }
 
 const charts = computed(() => {
   const monthly = chartScale(Math.max(0, ...months.value.flatMap(month => [Number(month.income), Number(month.expense)])));
-  const accumulated = chartScale(Math.max(0, ...months.value.map(month => Number(month.accumulatedExpense))));
+  const balances = months.value.map(month => Number(month.accumulatedBalance));
+  const accumulated = chartScale(Math.max(0, ...balances), Math.min(0, ...balances));
   const points = months.value.map(month => ({
     ...month,
     label: monthName(month.month),
@@ -94,11 +101,11 @@ const charts = computed(() => {
     x: left + (month.month - 0.5) * (right - left) / 12,
     incomeY: monthly.y(Number(month.income)),
     expenseY: monthly.y(Number(month.expense)),
-    accumulatedY: accumulated.y(Number(month.accumulatedExpense)),
+    accumulatedY: accumulated.y(Number(month.accumulatedBalance)),
   }));
   return [
     { key: "comparison", title: text.comparison, ticks: monthly.ticks, points },
-    { key: "accumulated", title: text.accumulatedExpense, ticks: accumulated.ticks, points },
+    { key: "accumulated", title: text.accumulatedBalance, ticks: accumulated.ticks, points },
   ];
 });
 </script>
@@ -167,7 +174,7 @@ const charts = computed(() => {
                 <line :x1="left" :x2="right" :y1="tick.y" :y2="tick.y" />
                 <text :x="left - 12" :y="tick.y" text-anchor="end" dominant-baseline="middle">{{ axisAmount.format(tick.value) }}</text>
               </g>
-              <path v-if="chart.key === 'accumulated'" class="expense-line"
+              <path v-if="chart.key === 'accumulated'" class="balance-line"
                 :d="chart.points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.accumulatedY}`).join(' ')" />
               <g v-for="point in chart.points" :key="point.month">
                 <template v-if="chart.key === 'comparison'">
@@ -178,8 +185,8 @@ const charts = computed(() => {
                     <title>{{ point.label }} · {{ text.expense }} · {{ chartAmount.format(point.expense) }}</title>
                   </rect>
                 </template>
-                <circle v-else class="expense" :cx="point.x" :cy="point.accumulatedY" r="4">
-                  <title>{{ point.label }} · {{ chartAmount.format(point.accumulatedExpense) }}</title>
+                <circle v-else class="balance-point" :cx="point.x" :cy="point.accumulatedY" r="4">
+                  <title>{{ point.label }} · {{ chartAmount.format(point.accumulatedBalance) }}</title>
                 </circle>
                 <text :x="point.x" y="228" text-anchor="middle">{{ point.axisLabel }}</text>
               </g>
@@ -222,5 +229,6 @@ svg text { fill: var(--color-text-secondary); font-size: 16px; }
 svg line { stroke: var(--color-border); }
 .income { background: var(--color-income); fill: var(--color-income); }
 .expense { background: var(--color-error); fill: var(--color-error); }
-.expense-line { fill: none; stroke: var(--color-error); stroke-width: 2.5; }
+.balance-point { fill: var(--color-primary); }
+.balance-line { fill: none; stroke: var(--color-primary); stroke-width: 2.5; }
 </style>

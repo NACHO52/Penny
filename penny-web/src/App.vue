@@ -377,10 +377,15 @@ async function signOut() {
 <template>
   <div v-if="currentUser" class="home-page">
     <aside class="home-sidebar">
-      <div class="brand">
+      <a
+        class="brand"
+        :href="pagePaths.home"
+        :aria-label="`Penny · ${es.home.title}`"
+        @click="navigate($event, 'home')"
+      >
         <span class="brand-mark" aria-hidden="true">P</span>
         <span>Penny</span>
-      </div>
+      </a>
       <nav class="home-navigation" :aria-label="es.home.navigation">
         <a
           :href="pagePaths.home"
