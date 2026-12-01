@@ -47,7 +47,9 @@ const pagePaths = {
 type Page = keyof typeof pagePaths;
 const pages = Object.keys(pagePaths) as Page[];
 const activePage = ref(readPage());
-const reportsOpen = ref(isReportPage(activePage.value));
+const mobileNavigation = window.matchMedia("(max-width: 767px)");
+const reportsOpen = ref(!mobileNavigation.matches && isReportPage(activePage.value));
+const reportsToggle = ref<HTMLButtonElement>();
 const pageHeading = ref<HTMLHeadingElement>();
 const pageTitles = {
   home: es.home.title,
@@ -61,6 +63,17 @@ const pageTitles = {
 
 function isReportPage(page: Page) {
   return page === "monthlyExpenses" || page === "monthlyMovements" || page === "monthlyBalance";
+}
+
+function syncReportsForLayout() {
+  reportsOpen.value = !mobileNavigation.matches && isReportPage(activePage.value);
+}
+
+function dismissMobileReports(event?: KeyboardEvent) {
+  if (!mobileNavigation.matches || !reportsOpen.value) return;
+  event?.preventDefault();
+  reportsOpen.value = false;
+  reportsToggle.value?.focus();
 }
 
 function clearSession() {
@@ -178,8 +191,12 @@ async function openPage(page: Page, accountId = movementAccountId.value) {
   let path: string = pagePaths[page];
   if (page === "movements") path = movementPath(accountId);
   if (page === "monthlyExpenses") path = reportPath(reportAccountId.value ?? accounts.value?.[0]?.id, reportYear.value);
-  if (path === currentPath()) return;
+  if (path === currentPath()) {
+    dismissMobileReports();
+    return;
+  }
 
+  if (mobileNavigation.matches) reportsOpen.value = false;
   window.history.pushState(null, "", path);
   syncPage();
   await nextTick();
@@ -216,7 +233,7 @@ watch([accounts, activePage, reportAccountId, reportYear], ([availableAccounts, 
 });
 
 watch(activePage, (page) => {
-  if (isReportPage(page)) reportsOpen.value = true;
+  if (mobileNavigation.matches || isReportPage(page)) syncReportsForLayout();
 });
 
 watch([currentUser, activePage], ([user, page]) => {
@@ -224,12 +241,16 @@ watch([currentUser, activePage], ([user, page]) => {
 });
 
 onMounted(async () => {
+  mobileNavigation.addEventListener("change", syncReportsForLayout);
   window.addEventListener("popstate", syncPage);
   await loadCurrentUser();
   checkingSession.value = false;
 });
 
-onUnmounted(() => window.removeEventListener("popstate", syncPage));
+onUnmounted(() => {
+  window.removeEventListener("popstate", syncPage);
+  mobileNavigation.removeEventListener("change", syncReportsForLayout);
+});
 
 function switchAuthMode() {
   registering.value = !registering.value;
@@ -310,7 +331,7 @@ async function loadCurrentUser() {
     if (!response.ok) return false;
 
     syncPage();
-    if (isReportPage(activePage.value)) reportsOpen.value = true;
+    if (isReportPage(activePage.value)) syncReportsForLayout();
     currentUser.value = await response.json();
     return true;
   } catch {
@@ -385,16 +406,19 @@ async function signOut() {
           <span class="home-nav-icon home-nav-icon--category" aria-hidden="true"></span>
           {{ es.home.categories }}
         </a>
-        <div class="reports-nav">
+        <div class="reports-nav" @keydown.esc="dismissMobileReports">
           <button
+            ref="reportsToggle"
             type="button"
             :aria-expanded="reportsOpen"
             aria-controls="reports-nav-links"
             @click="reportsOpen = !reportsOpen"
           >
             <span class="home-nav-icon home-nav-icon--report" aria-hidden="true"></span>
-            {{ es.home.reports }}
-            <span class="reports-nav-chevron" aria-hidden="true"></span>
+            <span class="reports-nav-label">
+              {{ es.home.reports }}
+              <span class="reports-nav-chevron" aria-hidden="true"></span>
+            </span>
           </button>
           <div v-show="reportsOpen" id="reports-nav-links" class="reports-nav-links">
             <a
